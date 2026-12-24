@@ -22,7 +22,7 @@
 > Left: real RGB stream overlaid with online C++ hygiene gates (prior dynamic mask + 18-px BH margin + non-prior 2.5-D FS-CL conflict mask + verified static keypoints). Middle vs. Right: live top-down BEV trajectories and static 3-D object footprints in the exact same metric viewport (**13.1 cm** vs. **2.5 cm** ATE).
 
 <p align="center">
-  <img src="assets/demo_3panel_crowd2.gif" alt="Mask-Only vs RayGate-SLAM 3-panel live comparison on bonn_crowd2" width="100%">
+  <img src="https://github.com/user-attachments/assets/824ee12c-4a66-4b57-9c6a-0800f4677ece" alt="Mask-Only vs RayGate-SLAM 3-panel live comparison on bonn_crowd2" width="100%">
 </p>
 
 ### 2. Static 3-D Colored Point Cloud & Q-SIM Instance Reconstruction (`bonn_crowd2`, 360° Turntable)
@@ -38,12 +38,12 @@
 
 ## Core Architecture & Features
 
-- **Ray-Aligned Robust Front-End (`Ray-Ω` + `GNC` + `KSG`)**: Closed-form rank-1 anisotropic information matrix $\mathbf{\Omega}_j$ decoupling linear lateral projection noise ($\sigma_\perp \propto z$) from quadratic radial depth uncertainty ($\sigma_\parallel \propto z^2$) with zero matrix inversion, embedded inside quantile-annealed Welsch-GNC, damped AnisoGN, jump-gated HybridRefine, and kinematic sanity gating (`KSG`).
+- **Ray-Aligned Robust Front-End (`Ray-Ω` + `GNC` + `KSG`)**: Closed-form rank-1 anisotropic information matrix **Ω**<sub>j</sub> decoupling linear lateral projection noise (σ<sub>⊥</sub> ∝ *z*) from quadratic radial depth uncertainty (σ<sub>∥</sub> ∝ *z*²) with zero matrix inversion, embedded inside quantile-annealed Welsch-GNC, damped AnisoGN, jump-gated HybridRefine, and kinematic sanity gating (`KSG`).
 - **Coupled Multi-Stage Map Hygiene (`BH → FS-C3 → FS-CL`)**:
-  - **BH (Asymmetric Boundary Hygiene)**: Pyramid-scale-aware Euclidean distance-field safety margins ($m_i$) with descending backfill under occlusion, paired with dilated halo-aware `BirthGate` to block flying pixels at landmark creation.
-  - **FS (Clustered Free-Space Visibility Gate)**: Conservative $3\times 3$ depth upper-bound sampling (`FS-C3`) feeding 2.5-D spatio-depth local clustering (`FS-CL`) to reject non-prior moving rigid objects (e.g., carried boxes) without eroding static edges.
+  - **BH (Asymmetric Boundary Hygiene)**: Pyramid-scale-aware Euclidean distance-field safety margins (*m*<sub>i</sub>) with descending backfill under occlusion, paired with dilated halo-aware `BirthGate` to block flying pixels at landmark creation.
+  - **FS (Clustered Free-Space Visibility Gate)**: Conservative 3×3 depth upper-bound sampling (`FS-C3`) feeding 2.5-D spatio-depth local clustering (`FS-CL`) to reject non-prior moving rigid objects (e.g., carried boxes) without eroding static edges.
 - **Persistent Global Consistency (`DCS-RS` + `BA/STPR`)**: 6-DoF Essential Graph optimization with rotation-scaled Dynamic Covariance Scaling (`DCS-RS`), two-stage observability-gated local BA, and spanning-tree pose resolution (`STPR`).
-- **Quantile-Denoised Static 3-D Instance Mapping (`Q-SIM`)**: Online COCO-80 semantic voting on verified static landmarks with dynamic-prior stripping (`person`, class 0) and $[5\%, 95\%]$ quantile-trimmed 3-D bounding boxes.
+- **Quantile-Denoised Static 3-D Instance Mapping (`Q-SIM`)**: Online COCO-80 semantic voting on verified static landmarks with dynamic-prior stripping (`person`, class 0) and [5%, 95%] quantile-trimmed 3-D bounding boxes.
 
 ---
 
@@ -76,7 +76,7 @@ Verify that `thirdparty/libtorch/share/cmake/Torch/TorchConfig.cmake` exists.
 > **Note:** Pretrained model weights are **not tracked in this repository**.
 
 #### Option A: Download the Exact Paper Weights (Recommended)
-To reproduce the exact results reported in the paper (`yolo26x-seg`, $640\times 640$, FP16 on CUDA), download the pre-exported TorchScript model directly from Google Drive and place it under `models/`:
+To reproduce the exact results reported in the paper (`yolo26x-seg`, 640×640, FP16 on CUDA), download the pre-exported TorchScript model directly from Google Drive and place it under `models/`:
 
 - **Google Drive**: [yolo26x-seg.torchscript](https://drive.google.com/file/d/1s-lBxCOrzXJVxIo-FRlRCxoGbXTLMirA/view?usp=drive_link)
 
@@ -167,11 +167,11 @@ Each sensor suite uses a dedicated YAML config (e.g., `configs/tum_rgbd_fr1.yaml
 | :--- | :--- | :--- | :--- |
 | **Camera / ORB** | `Camera.fx/fy/cx/cy`, `ThDepth`, `ORBextractor.nFeatures` | `1000` (8 levels, scale `1.2`) | Sensor intrinsics & ORB pyramid settings |
 | **Semantic** | `Semantic.Enabled`, `Semantic.ModelPath`, `ConfThresh`, `NmsIou` | `1`, `models/yolo26x-seg.torchscript`, `0.25`, `0.50` | Online FP16 LibTorch YOLO-seg frontend |
-| **Ray-$\Omega$ + GNC** | `k_z`, `sigma_min`, `z_max`, `T`, `gamma`, `zeta`, `[tau_min, tau_max]` | `0.0025`, `1e-3`, `5.0 m`, `15`, `0.1`, `0.40`, `[4.642, 16.27]` | Ray-aligned rank-1 noise & Welsch-GNC annealing |
+| **Ray-Ω + GNC** | `k_z`, `sigma_min`, `z_max`, `T`, `gamma`, `zeta`, `[tau_min, tau_max]` | `0.0025`, `1e-3`, `5.0 m`, `15`, `0.1`, `0.40`, `[4.642, 16.27]` | Ray-aligned rank-1 noise & Welsch-GNC annealing |
 | **KSG** | `delta_t`, `v_max`, `delta_r`, `omega_max` | `0.20 m`, `2.5 m/s`, `15°`, `180°/s` | Kinematic sanity bounds against pose jumps |
 | **BH (Hygiene)** | `alpha_df`, `[r_min, r_max]`, `N_min_stat`, `r_dil`, `r_birth`, `tau_jump` | `0.4`, `[4, 18] px`, `150`, `3 px`, `3 px`, `0.10 m` | Distance-field safety margin & halo BirthGate |
-| **FS (Visibility)** | `z_fs_max`, `r_px`, `dz_cl`, `N_cl`, `r_phys`, `[r_fs_min, r_fs_max]` | `2.5 m`, `45 px`, `0.30 m`, `3`, `0.05 m`, `[12, 32] px` | Conservative $3\times 3$ sampling & 2.5-D clustering |
-| **DCS-RS** | `Phi`, `DcsRotScaleM` ($s_R$) | `0.05`, `1.5 m` | Persistent rotation-scaled loop covariance scaling |
+| **FS (Visibility)** | `z_fs_max`, `r_px`, `dz_cl`, `N_cl`, `r_phys`, `[r_fs_min, r_fs_max]` | `2.5 m`, `45 px`, `0.30 m`, `3`, `0.05 m`, `[12, 32] px` | Conservative 3×3 sampling & 2.5-D clustering |
+| **DCS-RS** | `Phi`, `DcsRotScaleM` (*s*<sub>R</sub>) | `0.05`, `1.5 m` | Persistent rotation-scaled loop covariance scaling |
 | **Determinism** | `Mapping.Synchronous` | `0` (online async) / `1` (sync ablation) | Toggle asynchronous deployment vs. deterministic ablation |
 
 ### 2. Benchmark Registry (`eval/benchmark_config.json`)
@@ -207,7 +207,7 @@ Outputs written to `./out_crowd2/`:
 
 *(Optional runtime telemetry probe for visualization: prefix the run with `RAYGATE_DUMP_DIR=/tmp/raygate_dump/seq_name` to dump per-frame `prior_mask.png`, `fs_mask.png`, `fs_conflicts.csv`, and `kps_{raw,kept}.csv`.)*
 
-### 2. Automated Benchmarks, $2^4$ Ablations & 3-D Instance Evaluation
+### 2. Automated Benchmarks, 2⁴ Ablations & 3-D Instance Evaluation
 ```bash
 # 1) Full 38-sequence 5-run asynchronous benchmark (TUM-12 + Bonn-26)
 python3 eval/run_benchmark.py --exp ray_gate_slam --dataset tum bonn --runs 5 --eval traj sparse map3d
@@ -245,7 +245,7 @@ python3 eval/make_demo_3d_orbit.py \
 | :--- | :--- |
 | `eval/benchmark_config.json` | Central registry for dataset roots, YAML configs, sequence lists, and Bonn laser GT |
 | `eval/run_benchmark.py` | Main orchestrator for multi-run asynchronous benchmarks, auto-association, and summary tables |
-| `eval/run_ablation.py` | Deterministic synchronous $2^4$ factorial (`--mode grid`), LOO (`--mode loo`), and sub-module (`--mode sub`) ablation runner with main-effect & synergy computation |
+| `eval/run_ablation.py` | Deterministic synchronous 2⁴ factorial (`--mode grid`), LOO (`--mode loo`), and sub-module (`--mode sub`) ablation runner with main-effect & synergy computation |
 | `eval/eval_traj.py` | Trajectory & runtime evaluator (SE(3) Umeyama ATE RMSE, $\Delta=1.0\text{ s}$ RPE-$t$/RPE-$r$, tracking coverage, ms/f) |
 | `eval/eval_map_sparse.py` | Sparse map health evaluator (KeyFrames, MapPoints, mean track length) |
 | `eval/eval_map_3d.py` | Sparse/dense 3-D geometric accuracy against Bonn Leica laser scan GT (`.ply`) |
@@ -269,7 +269,7 @@ python3 eval/make_demo_3d_orbit.py \
 - **Overall (38 seqs: 12 TUM + 26 Bonn)**: **29.6 FPS** (`33.77 ms/f`), **99.04%** tracking coverage, **0.0273 m** median ATE, **0.0585 m** mean ATE (**0.0325 m** across the 34 non-obstructing sequences), **0.1090 m** mean Bonn 3-D Acc (**0.0632 m** non-obstructing).
 - **9-Sequence Bonn Dynamic Subset**: **0.031 m** mean ATE (**95.1%** reduction vs. ORB-SLAM3 `0.627 m`), **0.032 m** mean RPE-$t$, **34.3 ms/f** (**28.0× faster** end-to-end than offline CSM-SLAM `959 ms/f`).
 
-### 2. Common 5-Sequence TUM `fr3` Subset (5-Run Async Medians, $\Delta = 1.0\text{ s}$)
+### 2. Common 5-Sequence TUM `fr3` Subset (5-Run Async Medians, Δ = 1.0 s)
 
 | Sequence | ATE RMSE (m) | RPE-$t$ (m) | RPE-$r$ (deg) | Track (%) | Time (ms/f) |
 | :--- | :---: | :---: | :---: | :---: | :---: |
@@ -280,8 +280,8 @@ python3 eval/make_demo_3d_orbit.py \
 | `fr3_walking_rpy` | 0.0530 ± 0.0070 | 0.0694 ± 0.0081 | 1.418 ± 0.165 | 91.45 | 39.02 |
 | **5-Seq Mean** | **0.0268** | **0.0339** | **0.790** | **96.80** | **37.46** |
 
-### 3. Deterministic $2^4$ Synergy & Static 3-D Instance Highlights
-- **Strat-8 Deterministic Ablation**: Full attains **0.0483 m** mean ATE (ranking **1st / 17** configs; **-81.1%** vs. Base `0.2562 m`, **-58.0%** vs. Mask-Only `0.1150 m`), driven by super-additive synergies **BH × FS (+23.78 mm)** and **GNC × DCS (+14.66 mm)**, with **Ray-$\Omega$** adding **+15.76 mm** at `+0.60 ms/f`.
+### 3. Deterministic 2⁴ Synergy & Static 3-D Instance Highlights
+- **Strat-8 Deterministic Ablation**: Full attains **0.0483 m** mean ATE (ranking **1st / 17** configs; **-81.1%** vs. Base `0.2562 m`, **-58.0%** vs. Mask-Only `0.1150 m`), driven by super-additive synergies **BH × FS (+23.78 mm)** and **GNC × DCS (+14.66 mm)**, with **Ray-Ω** adding **+15.76 mm** at `+0.60 ms/f`.
 - **Static 3-D Object Maps (60 Async Runs)**: **0.00%** dynamic-prior leakage, **90.1%** cross-run repeatability (+10.6 pp over Mask-Only), **0.740** 3-D IoU, and **6.37 cm** centroid jitter (**-48.1%**).
 
 ---
