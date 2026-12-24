@@ -71,18 +71,34 @@ cd ..
 
 Verify that `thirdparty/libtorch/share/cmake/Torch/TorchConfig.cmake` exists.
 
-### 3. Export `yolo26x-seg.torchscript`
-> **Note:** Pretrained model weights are **not committed to GitHub**. Export the TorchScript model once using Ultralytics (`640×640`, FP16 on CUDA):
+### 3. Semantic Segmentation Model (`YOLO-seg` TorchScript)
+
+> **Note:** Pretrained model weights are **not tracked in this repository**.
+
+#### Option A: Download the Exact Paper Weights (Recommended)
+To reproduce the exact results reported in the paper (`yolo26x-seg`, $640\times 640$, FP16 on CUDA), download the pre-exported TorchScript model directly from Google Drive and place it under `models/`:
+
+- **Google Drive**: [yolo26x-seg.torchscript](https://drive.google.com/file/d/1s-lBxCOrzXJVxIo-FRlRCxoGbXTLMirA/view?usp=drive_link)
+
+```bash
+mkdir -p models
+# Download manually via browser from the link above, or via gdown:
+pip install gdown
+gdown --fuzzy "[https://drive.google.com/file/d/1s-lBxCOrzXJVxIo-FRlRCxoGbXTLMirA/view?usp=drive_link](https://drive.google.com/file/d/1s-lBxCOrzXJVxIo-FRlRCxoGbXTLMirA/view?usp=drive_link)" -O models/yolo26x-seg.torchscript
+```
+
+#### Option B: Export a Custom YOLO-seg Model (Optional)
+If you prefer a different Ultralytics YOLO-seg variant (e.g., a lighter model for lower-VRAM GPUs, or an FP32 model for CPU-only execution), export any `.pt` segmentation checkpoint to TorchScript:
 
 ```bash
 pip install ultralytics torch
 mkdir -p models
 
-# Option A: Ultralytics CLI (automatically downloads yolo26x-seg.pt and exports FP16 TorchScript)
+# Ultralytics CLI (replace <model>.pt with your chosen YOLO-seg checkpoint)
 yolo export model=yolo26x-seg.pt format=torchscript imgsz=640 half=True device=0
 mv yolo26x-seg.torchscript models/
 
-# Option B: Python API (equivalent)
+# Or via Python API:
 python3 -c '
 from ultralytics import YOLO
 model = YOLO("yolo26x-seg.pt")
@@ -91,7 +107,7 @@ model.export(format="torchscript", imgsz=640, half=True, device=0)
 mv yolo26x-seg.torchscript models/
 ```
 
-*(For CPU-only execution, export with `half=False device=cpu`. Ensure `Semantic.ModelPath` in your YAML config points to `models/yolo26x-seg.torchscript`.)*
+*(For CPU-only execution, export with `half=False device=cpu`. Ensure `Semantic.ModelPath` in your YAML config points to `models/yolo26x-seg.torchscript` or your custom exported model path.)*
 
 ### 4. Python Evaluation Environment
 ```bash
@@ -208,6 +224,19 @@ python3 eval/eval_instances.py --mask-root results/inst_mask_only --full-root re
 
 # 5) Re-evaluate offline & export qualitative visualizations without re-running SLAM
 python3 eval/run_benchmark.py --skip-run --exp ray_gate_slam --seq bonn_static --vis
+
+# 6) Render 3-panel live comparison & 360-deg 3-D point-cloud turntable demos (MP4 + GIF)
+#    (First run with RAYGATE_DUMP_DIR=/tmp/raygate_dump/demo_crowd2 to dump online masks)
+python3 eval/make_demo_3panel.py \
+  --dataset-dir /path/to/datasets/Bonn_RGBD/rgbd_bonn_crowd2 \
+  --mask-dir results/inst_mask_only/bonn/bonn_crowd2/run_1 \
+  --full-dir results/inst_full/bonn/bonn_crowd2/run_1 \
+  --dump-dir /tmp/raygate_dump/demo_crowd2
+
+python3 eval/make_demo_3d_orbit.py \
+  --dataset-dir /path/to/datasets/Bonn_RGBD/rgbd_bonn_crowd2 \
+  --run-dir results/inst_full/bonn/bonn_crowd2/run_1 \
+  --dump-dir /tmp/raygate_dump/demo_crowd2
 ```
 
 ### 3. Complete `eval/` Script Reference
@@ -223,6 +252,8 @@ python3 eval/run_benchmark.py --skip-run --exp ray_gate_slam --seq bonn_static -
 | `eval/eval_instances.py` | Pillar 3 static 3-D instance evaluator (dynamic-prior leakage, laser purity, 5-run Hungarian repeatability, 3-D IoU, centroid jitter) |
 | `eval/vis_dense_map.py` | Aligned dense TSDF `.ply` export and ghost-removal visual comparisons |
 | `eval/vis_instances.py` | 3-D static object instance bounding-box and BEV overlay visualizer |
+| `eval/make_demo_3panel.py` | Renders 3-panel live comparison demos (RGB + online gates, Mask-Only BEV, RayGate-SLAM BEV) to MP4/GIF |
+| `eval/make_demo_3d_orbit.py` | Fuses dynamic-free RGB-D colored point clouds with Q-SIM 3-D boxes and renders 360° oblique top-down turntable MP4/GIFs |
 | `eval/sweep_params.py` | Controlled parameter sweep utility for sensitivity verification |
 | `eval/compare_candidates.py` | Side-by-side statistical comparison across frozen candidate runs |
 | `eval/diagnose_bonn_static.py` | Long-horizon loop-closure (`bonn_static`, 10,000 frames) drift & DCS diagnostics |
@@ -262,11 +293,10 @@ RayGateSLAM/
 ├── assets/                   # README demo GIFs & MP4s
 ├── configs/                  # Sensor & frozen SLAM YAML configs (TUM fr1/fr2/fr3, Bonn)
 ├── include/ & src/           # C++17 core (RobustPoseOptimizer, PoseSolver, DynamicHygiene,
-│                             #   SemanticFrontend, Tracking, LocalMapping, LoopClosing, Q-SIM)
-├── eval/                     # Unified benchmark, 2^4 ablation, 3-D instance & diagnostic suite
-├── paper_figs/               # Reproducible IEEE figure & README demo rendering scripts
-├── models/                   # Place exported yolo26x-seg.torchscript here (git-ignored)
-├── thirdparty/               # Place downloaded LibTorch 2.8.0 (cu128) here (git-ignored)
+│                             # SemanticFrontend, Tracking, LocalMapping, LoopClosing, Q-SIM)
+├── eval/                     # Benchmark, 2^4 ablation, 3-D instance, diagnostic & demo video scripts
+├── models/                   # Segmantic model architecture script file for libtorch, place exported yolo26x-seg.torchscript here (git-ignored)
+├── thirdparty/               # Third-party package, place downloaded LibTorch 2.8.0 (cu128) here (git-ignored)
 └── CMakeLists.txt
 ```
 
