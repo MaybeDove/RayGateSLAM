@@ -1,0 +1,598 @@
+{
+  "experiment": {
+    "name": "full_v1",
+    "bin": "build/run_rgbd",
+    "output_root": "results",
+    "runs": 5,
+    "evaluators": [
+      "traj",
+      "sparse"
+    ],
+    "rpe_delta_sec": 1.0,
+    "map3d": {
+      "depth_scale": 5000.0,
+      "depth_trunc": 4.5,
+      "voxel_size": 0.02,
+      "stride": 5,
+      "inlier_thresh": 0.05
+    }
+  },
+  "sequences": [
+    {
+      "name": "fr1_xyz",
+      "dataset": "tum",
+      "preset": "tum_fr1",
+      "config": "configs/tum_rgbd_fr1.yaml",
+      "dataset_dir": "../orb/datasets/TUM_RGBD/rgbd_dataset_freiburg1_xyz",
+      "assoc": "associations.txt",
+      "gt": "groundtruth.txt"
+    },
+    {
+      "name": "fr2_desk",
+      "dataset": "tum",
+      "preset": "tum_fr2",
+      "config": "configs/tum_rgbd_fr2.yaml",
+      "dataset_dir": "../orb/datasets/TUM_RGBD/rgbd_dataset_freiburg2_desk",
+      "assoc": "associations.txt",
+      "gt": "groundtruth.txt"
+    },
+    {
+      "name": "fr2_desk_with_person",
+      "dataset": "tum",
+      "preset": "tum_fr2",
+      "config": "configs/tum_rgbd_fr2.yaml",
+      "dataset_dir": "../orb/datasets/TUM_RGBD/rgbd_dataset_freiburg2_desk_with_person",
+      "assoc": "associations.txt",
+      "gt": "groundtruth.txt"
+    },
+    {
+      "name": "fr3_long_office_household",
+      "dataset": "tum",
+      "preset": "tum_fr3",
+      "config": "configs/tum_rgbd_fr3.yaml",
+      "dataset_dir": "../orb/datasets/TUM_RGBD/rgbd_dataset_freiburg3_long_office_household",
+      "assoc": "associations.txt",
+      "gt": "groundtruth.txt"
+    },
+    {
+      "name": "fr3_sitting_xyz",
+      "dataset": "tum",
+      "preset": "tum_fr3",
+      "config": "configs/tum_rgbd_fr3.yaml",
+      "dataset_dir": "../orb/datasets/TUM_RGBD/rgbd_dataset_freiburg3_sitting_xyz",
+      "assoc": "associations.txt",
+      "gt": "groundtruth.txt"
+    },
+    {
+      "name": "fr3_sitting_static",
+      "dataset": "tum",
+      "preset": "tum_fr3",
+      "config": "configs/tum_rgbd_fr3.yaml",
+      "dataset_dir": "../orb/datasets/TUM_RGBD/rgbd_dataset_freiburg3_sitting_static",
+      "assoc": "associations.txt",
+      "gt": "groundtruth.txt"
+    },
+    {
+      "name": "fr3_sitting_rpy",
+      "dataset": "tum",
+      "preset": "tum_fr3",
+      "config": "configs/tum_rgbd_fr3.yaml",
+      "dataset_dir": "../orb/datasets/TUM_RGBD/rgbd_dataset_freiburg3_sitting_rpy",
+      "assoc": "associations.txt",
+      "gt": "groundtruth.txt"
+    },
+    {
+      "name": "fr3_sitting_halfsphere",
+      "dataset": "tum",
+      "preset": "tum_fr3",
+      "config": "configs/tum_rgbd_fr3.yaml",
+      "dataset_dir": "../orb/datasets/TUM_RGBD/rgbd_dataset_freiburg3_sitting_halfsphere",
+      "assoc": "associations.txt",
+      "gt": "groundtruth.txt"
+    },
+    {
+      "name": "fr3_walking_xyz",
+      "dataset": "tum",
+      "preset": "tum_fr3",
+      "config": "configs/tum_rgbd_fr3.yaml",
+      "dataset_dir": "../orb/datasets/TUM_RGBD/rgbd_dataset_freiburg3_walking_xyz",
+      "assoc": "associations.txt",
+      "gt": "groundtruth.txt"
+    },
+    {
+      "name": "fr3_walking_static",
+      "dataset": "tum",
+      "preset": "tum_fr3",
+      "config": "configs/tum_rgbd_fr3.yaml",
+      "dataset_dir": "../orb/datasets/TUM_RGBD/rgbd_dataset_freiburg3_walking_static",
+      "assoc": "associations.txt",
+      "gt": "groundtruth.txt"
+    },
+    {
+      "name": "fr3_walking_rpy",
+      "dataset": "tum",
+      "preset": "tum_fr3",
+      "config": "configs/tum_rgbd_fr3.yaml",
+      "dataset_dir": "../orb/datasets/TUM_RGBD/rgbd_dataset_freiburg3_walking_rpy",
+      "assoc": "associations.txt",
+      "gt": "groundtruth.txt"
+    },
+    {
+      "name": "fr3_walking_halfsphere",
+      "dataset": "tum",
+      "preset": "tum_fr3",
+      "config": "configs/tum_rgbd_fr3.yaml",
+      "dataset_dir": "../orb/datasets/TUM_RGBD/rgbd_dataset_freiburg3_walking_halfsphere",
+      "assoc": "associations.txt",
+      "gt": "groundtruth.txt"
+    },
+    {
+      "name": "bonn_balloon",
+      "dataset": "bonn",
+      "preset": "bonn",
+      "config": "configs/bonn_rgbd.yaml",
+      "dataset_dir": "../orb/datasets/Bonn_RGBD/rgbd_bonn_balloon",
+      "assoc": "associations.txt",
+      "gt": "groundtruth.txt",
+      "gt_ply": "../orb/datasets/Bonn_RGBD/rgbd_bonn_groundtruth_1mm_section.ply",
+      "camera": {
+        "width": 640,
+        "height": 480,
+        "fx": 542.822841,
+        "fy": 542.576870,
+        "cx": 315.593520,
+        "cy": 237.756098
+      }
+    },
+    {
+      "name": "bonn_balloon2",
+      "dataset": "bonn",
+      "preset": "bonn",
+      "config": "configs/bonn_rgbd.yaml",
+      "dataset_dir": "../orb/datasets/Bonn_RGBD/rgbd_bonn_balloon2",
+      "assoc": "associations.txt",
+      "gt": "groundtruth.txt",
+      "gt_ply": "../orb/datasets/Bonn_RGBD/rgbd_bonn_groundtruth_1mm_section.ply",
+      "camera": {
+        "width": 640,
+        "height": 480,
+        "fx": 542.822841,
+        "fy": 542.576870,
+        "cx": 315.593520,
+        "cy": 237.756098
+      }
+    },
+    {
+      "name": "bonn_balloon_tracking",
+      "dataset": "bonn",
+      "preset": "bonn",
+      "config": "configs/bonn_rgbd.yaml",
+      "dataset_dir": "../orb/datasets/Bonn_RGBD/rgbd_bonn_balloon_tracking",
+      "assoc": "associations.txt",
+      "gt": "groundtruth.txt",
+      "gt_ply": "../orb/datasets/Bonn_RGBD/rgbd_bonn_groundtruth_1mm_section.ply",
+      "camera": {
+        "width": 640,
+        "height": 480,
+        "fx": 542.822841,
+        "fy": 542.576870,
+        "cx": 315.593520,
+        "cy": 237.756098
+      }
+    },
+    {
+      "name": "bonn_balloon_tracking2",
+      "dataset": "bonn",
+      "preset": "bonn",
+      "config": "configs/bonn_rgbd.yaml",
+      "dataset_dir": "../orb/datasets/Bonn_RGBD/rgbd_bonn_balloon_tracking2",
+      "assoc": "associations.txt",
+      "gt": "groundtruth.txt",
+      "gt_ply": "../orb/datasets/Bonn_RGBD/rgbd_bonn_groundtruth_1mm_section.ply",
+      "camera": {
+        "width": 640,
+        "height": 480,
+        "fx": 542.822841,
+        "fy": 542.576870,
+        "cx": 315.593520,
+        "cy": 237.756098
+      }
+    },
+    {
+      "name": "bonn_crowd",
+      "dataset": "bonn",
+      "preset": "bonn",
+      "config": "configs/bonn_rgbd.yaml",
+      "dataset_dir": "../orb/datasets/Bonn_RGBD/rgbd_bonn_crowd",
+      "assoc": "associations.txt",
+      "gt": "groundtruth.txt",
+      "gt_ply": "../orb/datasets/Bonn_RGBD/rgbd_bonn_groundtruth_1mm_section.ply",
+      "camera": {
+        "width": 640,
+        "height": 480,
+        "fx": 542.822841,
+        "fy": 542.576870,
+        "cx": 315.593520,
+        "cy": 237.756098
+      }
+    },
+    {
+      "name": "bonn_crowd2",
+      "dataset": "bonn",
+      "preset": "bonn",
+      "config": "configs/bonn_rgbd.yaml",
+      "dataset_dir": "../orb/datasets/Bonn_RGBD/rgbd_bonn_crowd2",
+      "assoc": "associations.txt",
+      "gt": "groundtruth.txt",
+      "gt_ply": "../orb/datasets/Bonn_RGBD/rgbd_bonn_groundtruth_1mm_section.ply",
+      "camera": {
+        "width": 640,
+        "height": 480,
+        "fx": 542.822841,
+        "fy": 542.576870,
+        "cx": 315.593520,
+        "cy": 237.756098
+      }
+    },
+    {
+      "name": "bonn_crowd3",
+      "dataset": "bonn",
+      "preset": "bonn",
+      "config": "configs/bonn_rgbd.yaml",
+      "dataset_dir": "../orb/datasets/Bonn_RGBD/rgbd_bonn_crowd3",
+      "assoc": "associations.txt",
+      "gt": "groundtruth.txt",
+      "gt_ply": "../orb/datasets/Bonn_RGBD/rgbd_bonn_groundtruth_1mm_section.ply",
+      "camera": {
+        "width": 640,
+        "height": 480,
+        "fx": 542.822841,
+        "fy": 542.576870,
+        "cx": 315.593520,
+        "cy": 237.756098
+      }
+    },
+    {
+      "name": "bonn_kidnapping_box",
+      "dataset": "bonn",
+      "preset": "bonn",
+      "config": "configs/bonn_rgbd.yaml",
+      "dataset_dir": "../orb/datasets/Bonn_RGBD/rgbd_bonn_kidnapping_box",
+      "assoc": "associations.txt",
+      "gt": "groundtruth.txt",
+      "gt_ply": "../orb/datasets/Bonn_RGBD/rgbd_bonn_groundtruth_1mm_section.ply",
+      "camera": {
+        "width": 640,
+        "height": 480,
+        "fx": 542.822841,
+        "fy": 542.576870,
+        "cx": 315.593520,
+        "cy": 237.756098
+      }
+    },
+    {
+      "name": "bonn_kidnapping_box2",
+      "dataset": "bonn",
+      "preset": "bonn",
+      "config": "configs/bonn_rgbd.yaml",
+      "dataset_dir": "../orb/datasets/Bonn_RGBD/rgbd_bonn_kidnapping_box2",
+      "assoc": "associations.txt",
+      "gt": "groundtruth.txt",
+      "gt_ply": "../orb/datasets/Bonn_RGBD/rgbd_bonn_groundtruth_1mm_section.ply",
+      "camera": {
+        "width": 640,
+        "height": 480,
+        "fx": 542.822841,
+        "fy": 542.576870,
+        "cx": 315.593520,
+        "cy": 237.756098
+      }
+    },
+    {
+      "name": "bonn_moving_nonobstructing_box",
+      "dataset": "bonn",
+      "preset": "bonn",
+      "config": "configs/bonn_rgbd.yaml",
+      "dataset_dir": "../orb/datasets/Bonn_RGBD/rgbd_bonn_moving_nonobstructing_box",
+      "assoc": "associations.txt",
+      "gt": "groundtruth.txt",
+      "gt_ply": "../orb/datasets/Bonn_RGBD/rgbd_bonn_groundtruth_1mm_section.ply",
+      "camera": {
+        "width": 640,
+        "height": 480,
+        "fx": 542.822841,
+        "fy": 542.576870,
+        "cx": 315.593520,
+        "cy": 237.756098
+      }
+    },
+    {
+      "name": "bonn_moving_nonobstructing_box2",
+      "dataset": "bonn",
+      "preset": "bonn",
+      "config": "configs/bonn_rgbd.yaml",
+      "dataset_dir": "../orb/datasets/Bonn_RGBD/rgbd_bonn_moving_nonobstructing_box2",
+      "assoc": "associations.txt",
+      "gt": "groundtruth.txt",
+      "gt_ply": "../orb/datasets/Bonn_RGBD/rgbd_bonn_groundtruth_1mm_section.ply",
+      "camera": {
+        "width": 640,
+        "height": 480,
+        "fx": 542.822841,
+        "fy": 542.576870,
+        "cx": 315.593520,
+        "cy": 237.756098
+      }
+    },
+    {
+      "name": "bonn_moving_obstructing_box",
+      "dataset": "bonn",
+      "preset": "bonn",
+      "config": "configs/bonn_rgbd.yaml",
+      "dataset_dir": "../orb/datasets/Bonn_RGBD/rgbd_bonn_moving_obstructing_box",
+      "assoc": "associations.txt",
+      "gt": "groundtruth.txt",
+      "gt_ply": "../orb/datasets/Bonn_RGBD/rgbd_bonn_groundtruth_1mm_section.ply",
+      "camera": {
+        "width": 640,
+        "height": 480,
+        "fx": 542.822841,
+        "fy": 542.576870,
+        "cx": 315.593520,
+        "cy": 237.756098
+      }
+    },
+    {
+      "name": "bonn_moving_obstructing_box2",
+      "dataset": "bonn",
+      "preset": "bonn",
+      "config": "configs/bonn_rgbd.yaml",
+      "dataset_dir": "../orb/datasets/Bonn_RGBD/rgbd_bonn_moving_obstructing_box2",
+      "assoc": "associations.txt",
+      "gt": "groundtruth.txt",
+      "gt_ply": "../orb/datasets/Bonn_RGBD/rgbd_bonn_groundtruth_1mm_section.ply",
+      "camera": {
+        "width": 640,
+        "height": 480,
+        "fx": 542.822841,
+        "fy": 542.576870,
+        "cx": 315.593520,
+        "cy": 237.756098
+      }
+    },
+    {
+      "name": "bonn_person_tracking",
+      "dataset": "bonn",
+      "preset": "bonn",
+      "config": "configs/bonn_rgbd.yaml",
+      "dataset_dir": "../orb/datasets/Bonn_RGBD/rgbd_bonn_person_tracking",
+      "assoc": "associations.txt",
+      "gt": "groundtruth.txt",
+      "gt_ply": "../orb/datasets/Bonn_RGBD/rgbd_bonn_groundtruth_1mm_section.ply",
+      "camera": {
+        "width": 640,
+        "height": 480,
+        "fx": 542.822841,
+        "fy": 542.576870,
+        "cx": 315.593520,
+        "cy": 237.756098
+      }
+    },
+    {
+      "name": "bonn_person_tracking2",
+      "dataset": "bonn",
+      "preset": "bonn",
+      "config": "configs/bonn_rgbd.yaml",
+      "dataset_dir": "../orb/datasets/Bonn_RGBD/rgbd_bonn_person_tracking2",
+      "assoc": "associations.txt",
+      "gt": "groundtruth.txt",
+      "gt_ply": "../orb/datasets/Bonn_RGBD/rgbd_bonn_groundtruth_1mm_section.ply",
+      "camera": {
+        "width": 640,
+        "height": 480,
+        "fx": 542.822841,
+        "fy": 542.576870,
+        "cx": 315.593520,
+        "cy": 237.756098
+      }
+    },
+    {
+      "name": "bonn_placing_nonobstructing_box",
+      "dataset": "bonn",
+      "preset": "bonn",
+      "config": "configs/bonn_rgbd.yaml",
+      "dataset_dir": "../orb/datasets/Bonn_RGBD/rgbd_bonn_placing_nonobstructing_box",
+      "assoc": "associations.txt",
+      "gt": "groundtruth.txt",
+      "gt_ply": "../orb/datasets/Bonn_RGBD/rgbd_bonn_groundtruth_1mm_section.ply",
+      "camera": {
+        "width": 640,
+        "height": 480,
+        "fx": 542.822841,
+        "fy": 542.576870,
+        "cx": 315.593520,
+        "cy": 237.756098
+      }
+    },
+    {
+      "name": "bonn_placing_nonobstructing_box2",
+      "dataset": "bonn",
+      "preset": "bonn",
+      "config": "configs/bonn_rgbd.yaml",
+      "dataset_dir": "../orb/datasets/Bonn_RGBD/rgbd_bonn_placing_nonobstructing_box2",
+      "assoc": "associations.txt",
+      "gt": "groundtruth.txt",
+      "gt_ply": "../orb/datasets/Bonn_RGBD/rgbd_bonn_groundtruth_1mm_section.ply",
+      "camera": {
+        "width": 640,
+        "height": 480,
+        "fx": 542.822841,
+        "fy": 542.576870,
+        "cx": 315.593520,
+        "cy": 237.756098
+      }
+    },
+    {
+      "name": "bonn_placing_nonobstructing_box3",
+      "dataset": "bonn",
+      "preset": "bonn",
+      "config": "configs/bonn_rgbd.yaml",
+      "dataset_dir": "../orb/datasets/Bonn_RGBD/rgbd_bonn_placing_nonobstructing_box3",
+      "assoc": "associations.txt",
+      "gt": "groundtruth.txt",
+      "gt_ply": "../orb/datasets/Bonn_RGBD/rgbd_bonn_groundtruth_1mm_section.ply",
+      "camera": {
+        "width": 640,
+        "height": 480,
+        "fx": 542.822841,
+        "fy": 542.576870,
+        "cx": 315.593520,
+        "cy": 237.756098
+      }
+    },
+    {
+      "name": "bonn_placing_obstructing_box",
+      "dataset": "bonn",
+      "preset": "bonn",
+      "config": "configs/bonn_rgbd.yaml",
+      "dataset_dir": "../orb/datasets/Bonn_RGBD/rgbd_bonn_placing_obstructing_box",
+      "assoc": "associations.txt",
+      "gt": "groundtruth.txt",
+      "gt_ply": "../orb/datasets/Bonn_RGBD/rgbd_bonn_groundtruth_1mm_section.ply",
+      "camera": {
+        "width": 640,
+        "height": 480,
+        "fx": 542.822841,
+        "fy": 542.576870,
+        "cx": 315.593520,
+        "cy": 237.756098
+      }
+    },
+    {
+      "name": "bonn_removing_nonobstructing_box",
+      "dataset": "bonn",
+      "preset": "bonn",
+      "config": "configs/bonn_rgbd.yaml",
+      "dataset_dir": "../orb/datasets/Bonn_RGBD/rgbd_bonn_removing_nonobstructing_box",
+      "assoc": "associations.txt",
+      "gt": "groundtruth.txt",
+      "gt_ply": "../orb/datasets/Bonn_RGBD/rgbd_bonn_groundtruth_1mm_section.ply",
+      "camera": {
+        "width": 640,
+        "height": 480,
+        "fx": 542.822841,
+        "fy": 542.576870,
+        "cx": 315.593520,
+        "cy": 237.756098
+      }
+    },
+    {
+      "name": "bonn_removing_nonobstructing_box2",
+      "dataset": "bonn",
+      "preset": "bonn",
+      "config": "configs/bonn_rgbd.yaml",
+      "dataset_dir": "../orb/datasets/Bonn_RGBD/rgbd_bonn_removing_nonobstructing_box2",
+      "assoc": "associations.txt",
+      "gt": "groundtruth.txt",
+      "gt_ply": "../orb/datasets/Bonn_RGBD/rgbd_bonn_groundtruth_1mm_section.ply",
+      "camera": {
+        "width": 640,
+        "height": 480,
+        "fx": 542.822841,
+        "fy": 542.576870,
+        "cx": 315.593520,
+        "cy": 237.756098
+      }
+    },
+    {
+      "name": "bonn_removing_obstructing_box",
+      "dataset": "bonn",
+      "preset": "bonn",
+      "config": "configs/bonn_rgbd.yaml",
+      "dataset_dir": "../orb/datasets/Bonn_RGBD/rgbd_bonn_removing_obstructing_box",
+      "assoc": "associations.txt",
+      "gt": "groundtruth.txt",
+      "gt_ply": "../orb/datasets/Bonn_RGBD/rgbd_bonn_groundtruth_1mm_section.ply",
+      "camera": {
+        "width": 640,
+        "height": 480,
+        "fx": 542.822841,
+        "fy": 542.576870,
+        "cx": 315.593520,
+        "cy": 237.756098
+      }
+    },
+    {
+      "name": "bonn_static",
+      "dataset": "bonn",
+      "preset": "bonn",
+      "config": "configs/bonn_rgbd.yaml",
+      "dataset_dir": "../orb/datasets/Bonn_RGBD/rgbd_bonn_static",
+      "assoc": "associations.txt",
+      "gt": "groundtruth.txt",
+      "gt_ply": "../orb/datasets/Bonn_RGBD/rgbd_bonn_groundtruth_1mm_section.ply",
+      "camera": {
+        "width": 640,
+        "height": 480,
+        "fx": 542.822841,
+        "fy": 542.576870,
+        "cx": 315.593520,
+        "cy": 237.756098
+      }
+    },
+    {
+      "name": "bonn_static_close_far",
+      "dataset": "bonn",
+      "preset": "bonn",
+      "config": "configs/bonn_rgbd.yaml",
+      "dataset_dir": "../orb/datasets/Bonn_RGBD/rgbd_bonn_static_close_far",
+      "assoc": "associations.txt",
+      "gt": "groundtruth.txt",
+      "gt_ply": "../orb/datasets/Bonn_RGBD/rgbd_bonn_groundtruth_1mm_section.ply",
+      "camera": {
+        "width": 640,
+        "height": 480,
+        "fx": 542.822841,
+        "fy": 542.576870,
+        "cx": 315.593520,
+        "cy": 237.756098
+      }
+    },
+    {
+      "name": "bonn_synchronous",
+      "dataset": "bonn",
+      "preset": "bonn",
+      "config": "configs/bonn_rgbd.yaml",
+      "dataset_dir": "../orb/datasets/Bonn_RGBD/rgbd_bonn_synchronous",
+      "assoc": "associations.txt",
+      "gt": "groundtruth.txt",
+      "gt_ply": "../orb/datasets/Bonn_RGBD/rgbd_bonn_groundtruth_1mm_section.ply",
+      "camera": {
+        "width": 640,
+        "height": 480,
+        "fx": 542.822841,
+        "fy": 542.576870,
+        "cx": 315.593520,
+        "cy": 237.756098
+      }
+    },
+    {
+      "name": "bonn_synchronous2",
+      "dataset": "bonn",
+      "preset": "bonn",
+      "config": "configs/bonn_rgbd.yaml",
+      "dataset_dir": "../orb/datasets/Bonn_RGBD/rgbd_bonn_synchronous2",
+      "assoc": "associations.txt",
+      "gt": "groundtruth.txt",
+      "gt_ply": "../orb/datasets/Bonn_RGBD/rgbd_bonn_groundtruth_1mm_section.ply",
+      "camera": {
+        "width": 640,
+        "height": 480,
+        "fx": 542.822841,
+        "fy": 542.576870,
+        "cx": 315.593520,
+        "cy": 237.756098
+      }
+    }
+  ]
+}

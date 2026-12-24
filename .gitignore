@@ -1,0 +1,58 @@
+build/
+out*/
+.codegraph/
+*/__pycache__/
+
+cat << 'EOF' > .gitignore
+# C++ / CMake 编译产物
+build/
+cmake-build-*/
+*.o
+*.obj
+*.so
+*.dylib
+*.dll
+*.a
+*.lib
+*.exe
+
+# Python / Conda
+__pycache__/
+*.py[cod]
+*.egg-info/
+.ipynb_checkpoints/
+
+# 数据集、ROS包、点云与模型权重（体积大，不进代码仓库）
+archive/
+data/
+dataset/
+datasets/
+figures/
+results/
+output/
+paper_figs/
+out_bonn_static_diag/
+models/
+thirdparty/libtorch/
+logs/
+*.bag
+*.pcd
+*.ply
+*.pt
+*.pth
+*.onnx
+*.engine
+*.weights
+*.bin
+*.zip
+*.tar
+*.tar.gz
+*.7z
+
+# 编辑器配置
+.vscode/
+.idea/
+EOF
+
+.ctxmap.json
+repo-map.md

@@ -1,0 +1,97 @@
+%YAML:1.0
+#============================================================================================
+# RayGate-SLAM Configuration - TUM RGB-D Freiburg1 (fr1)
+#============================================================================================
+
+# 1. Camera Intrinsics & Distortion
+Camera.width: 640
+Camera.height: 480
+Camera.fps: 30.0
+Camera.RGB: 1
+
+Camera1.fx: 517.306408
+Camera1.fy: 516.469215
+Camera1.cx: 318.643040
+Camera1.cy: 255.313989
+Camera1.k1: 0.262383
+Camera1.k2: -0.953104
+Camera1.p1: -0.005358
+Camera1.p2: 0.002628
+Camera1.k3: 1.163314
+
+# 2. RGB-D Sensor Parameters
+RGBD.DepthMapFactor: 5000.0
+Stereo.b: 0.07732
+Stereo.ThDepth: 40.0
+System.thFarPoints: 5.0
+
+# 3. ORB Feature Extractor
+ORBextractor.nFeatures: 1000
+ORBextractor.scaleFactor: 1.2
+ORBextractor.nLevels: 8
+ORBextractor.iniThFAST: 20
+ORBextractor.minThFAST: 7
+
+# 4. Semantic Frontend (LibTorch)
+Semantic.Enabled: 1
+Semantic.ModelPath: "models/yolo26x-seg.torchscript"
+Semantic.ConfThreshold: 0.25
+Semantic.IouThreshold: 0.50
+Semantic.InputSize: 640
+Semantic.UseFP16: 1
+
+# 5. Local Mapping Execution
+Mapping.Synchronous: 0
+
+# 6. Robust Pose Optimizer (Welsch-GNC + Anisotropic Gauss-Newton)
+PoseOpt.Solver: "robust_gnc"        # robust_gnc | g2o
+PoseOpt.HybridRefine: 1
+
+PoseOpt.AnnealingSteps: 15
+PoseOpt.AnnealingDecayRatio: 0.1
+PoseOpt.AlphaMin: 0.25
+PoseOpt.ZetaPoint: 0.40
+
+PoseOpt.DepthNoiseCoeff: 0.0025
+PoseOpt.MinLateralSigmaM: 0.001
+
+PoseOpt.Chi2Min: 4.642
+PoseOpt.Chi2Max: 16.27
+PoseOpt.MinInliers: 10
+PoseOpt.MaxPoseJumpM: 0.50
+PoseOpt.TrustMaxTransM: 0.20
+PoseOpt.TrustMaxRotDeg: 5.0
+PoseOpt.HybridMaxJumpM: 0.05
+PoseOpt.HybridMaxRotDeg: 2.0
+
+PoseOpt.RayAlignedOmega: 1
+
+# 7. Dynamic Hygiene (Boundary Hygiene + Free-Space Gate)
+Hygiene.MaskDilationRadius: 3
+
+Hygiene.BirthGate: 1
+Hygiene.BirthGateRadius: 3
+Hygiene.BirthGateJumpM: 0.10
+
+Hygiene.DistFieldMargin: 1
+Hygiene.DistFieldAlpha: 0.4
+Hygiene.DistFieldMinRadius: 4.0
+Hygiene.DistFieldMaxRadius: 18.0
+Hygiene.MinStaticKps: 150
+
+Hygiene.FreeSpaceGate: 1
+Hygiene.FreeSpaceMaxDepthM: 2.5
+Hygiene.FreeSpaceMinConflicts: 15
+Hygiene.FreeSpaceConservative3x3: 1
+Hygiene.FreeSpaceLocalCluster: 1
+Hygiene.FreeSpacePhysicalRadiusM: 0.05
+Hygiene.FreeSpaceClusterRadiusPx: 45
+Hygiene.FreeSpaceClusterMinNeighbors: 3
+
+# 8. Loop Closing & Persistent DCS Pose Graph
+LoopClosing.Enabled: 1
+LoopClosing.PersistentLoops: 1
+LoopClosing.UseDCS: 1
+LoopClosing.DcsPhi: 0.05
+LoopClosing.DcsScaleRotation: 1
+LoopClosing.DcsRotScaleM: 1.5
