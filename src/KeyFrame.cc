@@ -130,7 +130,6 @@ void KeyFrame::SetBadFlag() {
         owner_map = map_.lock();
     }
 
-    // 向上跳过已失效的中间父节点，直接相对最近的存活祖先冻结位姿（避免 MapMerge/BA 双重变换）
     int hops = 0;
     while (parent && parent->IsBad() && hops++ < 100) {
         std::shared_lock lock(parent->conn_mutex_);
@@ -175,7 +174,6 @@ void KeyFrame::UpdateBestCovisiblesLocked() {
             entries.push_back({kf_id, edge.weight, edge.kf});
         }
     }
-    // 严格全序：weight 降序，平局按 kf_id 升序（天然确定性）
     std::sort(entries.begin(), entries.end(), [](const Entry& a, const Entry& b) {
         return a.weight != b.weight ? a.weight > b.weight : a.id < b.id;
     });
@@ -340,7 +338,7 @@ std::vector<int> KeyFrame::GetFeaturesInArea(float x, float y, float radius) con
 
     for (int gx = min_x; gx <= max_x; ++gx) {
         for (int gy = min_y; gy <= max_y; ++gy) {
-            const auto& cell = grid_cells_[gx][gy];  // 修复原版按值拷贝
+            const auto& cell = grid_cells_[gx][gy];
             for (int idx : cell) {
                 if (std::abs(keypoints_[idx].pt.x - x) < radius &&
                     std::abs(keypoints_[idx].pt.y - y) < radius) {
@@ -368,7 +366,6 @@ torch::Tensor KeyFrame::GetDescriptorsTensor(torch::Device device) const {
     if (n == 0) {
         return torch::empty({0, 32}, torch::TensorOptions().dtype(torch::kUInt8).device(device));
     }
-    // 官方 LibTorch 零拷贝包装（只读视图，拷贝到目标设备时才分配新内存）
     auto cpu_view = torch::from_blob(
         const_cast<std::uint8_t*>(descriptors_.data()->data()),
         {n, 32},

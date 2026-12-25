@@ -143,7 +143,6 @@ def fuse_tsdf(
         color = o3d.io.read_image(str(rgb_path))
         depth_np = np.asarray(o3d.io.read_image(str(depth_path))).copy()
 
-        # 若提供了动态掩膜目录（与 RGB 同名 .png），清零动态区域深度
         if mask_dir is not None:
             mask_path = mask_dir / f"{rgb_path.stem}.png"
             if mask_path.exists():
@@ -249,7 +248,6 @@ def main():
     o3d.io.write_point_cloud(str(ours_ply), ours_pcd)
     print(f"[OK] Exported {len(ours_pcd.points)} pts -> {ours_ply}")
 
-    # 基于 Ours 点云包围盒自动计算俯视 45 度统一渲染视角
     bbox = ours_pcd.get_axis_aligned_bounding_box()
     center = bbox.get_center()
     extent = float(np.linalg.norm(bbox.get_extent()))

@@ -16,14 +16,14 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 
 try:
-    from scipy.optimize import linear_sum_assignment  # type: ignore
-    from scipy.spatial import cKDTree  # type: ignore
+    from scipy.optimize import linear_sum_assignment  
+    from scipy.spatial import cKDTree  
 except ImportError:
     linear_sum_assignment = None
     cKDTree = None
 
 try:
-    import open3d as o3d  # type: ignore
+    import open3d as o3d 
 except ImportError:
     o3d = None
 
@@ -33,7 +33,7 @@ if str(EVAL_DIR) not in sys.path:
     sys.path.insert(0, str(EVAL_DIR))
 
 try:
-    from eval_common import atomic_write_text  # type: ignore
+    from eval_common import atomic_write_text  
 except ImportError:
     def atomic_write_text(path: Path, text: str) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -47,11 +47,11 @@ class Instance3D:
     inst_id: int
     class_id: int
     class_name: str
-    points_gt: np.ndarray  # (N, 3) in GT frame (may be empty if summary-only)
+    points_gt: np.ndarray  
     num_points: int
-    centroid_gt: np.ndarray  # (3,)
-    bbox_min_gt: np.ndarray  # (3,)
-    bbox_max_gt: np.ndarray  # (3,)
+    centroid_gt: np.ndarray 
+    bbox_min_gt: np.ndarray 
+    bbox_max_gt: np.ndarray 
     points_slam: np.ndarray = field(default_factory=lambda: np.empty((0, 3)))
     is_dynamic_prior: bool = False
 
@@ -469,7 +469,6 @@ def load_ply_points(ply_path: Path) -> Optional[np.ndarray]:
         pts = np.asarray(pcd.points, dtype=np.float64)
         if pts.size > 0:
             return pts
-    # Fallback ASCII PLY reader
     pts_list: List[List[float]] = []
     with ply_path.open("rb") as f:
         header_done = False
@@ -502,7 +501,6 @@ def query_nn_distances(query_pts: np.ndarray, gt_pts: np.ndarray, tree: Any = No
     if cKDTree is not None:
         dists, _ = cKDTree(gt_pts).query(query_pts, k=1)
         return np.asarray(dists, dtype=np.float64)
-    # Chunked brute-force fallback if scipy absent
     out = np.empty(query_pts.shape[0], dtype=np.float64)
     chunk = 512
     for i in range(0, query_pts.shape[0], chunk):
@@ -564,7 +562,6 @@ def _match_pair_runs(
             r_ind, c_ind = linear_sum_assignment(cost)
             pairs = list(zip(r_ind.tolist(), c_ind.tolist()))
         else:
-            # Greedy fallback
             pairs = []
             used_r, used_c = set(), set()
             flat = sorted(
@@ -634,7 +631,6 @@ def evaluate_run(
     if csv_path is None and json_path is None:
         return None
 
-    # 1. 跨运行重复性统一采用全轨迹 SE(3) Umeyama 对齐（真实反映全局漂移对 3D BBox 稳定性的影响）
     R_u, t_u = compute_se3_alignment(run_dir / "CameraTrajectory.txt", gt_traj_path)
     static_inst, ghost_inst = load_exported_instances(
         run_dir,
@@ -657,7 +653,6 @@ def evaluate_run(
         static_instances=static_inst,
     )
 
-    # 2. Bonn 静态激光真值几何纯度：全轨迹激光系对齐 + 仅在 GT 扫描切片空间域内评估（排除 OUT_OF_SECTION）
     if is_bonn and gt_cloud is not None and static_inst:
         A_las, t_las = compute_bonn_laser_alignment(run_dir / "CameraTrajectory.txt", gt_traj_path)
         gt_min = gt_cloud.min(axis=0) - 0.15
@@ -924,7 +919,6 @@ def main() -> int:
         seq_entries = [s for s in seq_entries if s["name"] in wanted]
         seq_entries.sort(key=lambda s: args.seq.index(s["name"]))
 
-    # Cache loaded GT point clouds & KD-trees by path (Bonn sequences share one room GT scan)
     gt_cache: Dict[Path, Tuple[Optional[np.ndarray], Any]] = {}
     results: Dict[str, Dict[str, Dict[str, Any]]] = {a: {} for a in arm_names}
     evaluated_seqs: List[str] = []

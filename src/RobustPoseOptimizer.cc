@@ -19,13 +19,12 @@ using Vector6  = Eigen::Matrix<double, 6, 1>;
 
 struct PrecomputedNoise {
     EIGEN_MAKE_ALIGNED_OPERATOR_NEW
-    Eigen::Vector3d ray_dir = Eigen::Vector3d::UnitZ();  // 轴对齐时退化为 (0,0,1)
+    Eigen::Vector3d ray_dir = Eigen::Vector3d::UnitZ();
     double inv_sigma_xy2    = 1.0;
     double inv_sigma_z2     = 1.0;
     Eigen::Matrix3d omega   = Eigen::Matrix3d::Identity();
     double isotropic_scale  = 1.0;
 
-    // 正交分解计算马氏残差平方：无减法相消、严格非负；ray_dir=UnitZ 时与对角版完全等价
     double MahalanobisSq(const Eigen::Vector3d& err) const noexcept {
         const double e_par = ray_dir.dot(err);
         const Eigen::Vector3d e_perp = err - e_par * ray_dir;
@@ -50,7 +49,7 @@ NoiseVector precomputeNoise(const RobustPoseOptimizer::Correspondences& pairs,
         auto& item = out[i];
         item.inv_sigma_xy2   = 1.0 / sxy2;
         item.inv_sigma_z2    = 1.0 / sz2;
-        item.isotropic_scale = 3.0 / (2.0 * sxy2 + sz2);  // tr(Sigma) 在正交旋转下不变
+        item.isotropic_scale = 3.0 / (2.0 * sxy2 + sz2);
 
         const double r = pc.norm();
         if (cfg.ray_aligned_omega && r > 1e-6) {
@@ -59,7 +58,6 @@ NoiseVector precomputeNoise(const RobustPoseOptimizer::Correspondences& pairs,
             item.ray_dir = Eigen::Vector3d::UnitZ();
         }
 
-        // 闭式秩-1 SPD 信息矩阵（零矩阵求逆；ray_dir=UnitZ 时精确退化为对角阵）
         item.omega = item.inv_sigma_xy2 * Eigen::Matrix3d::Identity() +
                      (item.inv_sigma_z2 - item.inv_sigma_xy2) *
                          (item.ray_dir * item.ray_dir.transpose());

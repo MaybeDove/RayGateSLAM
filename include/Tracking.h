@@ -47,7 +47,6 @@ public:
     Tracking(const Tracking&) = delete;
     Tracking& operator=(const Tracking&) = delete;
 
-    // 主入口：直接接收 SemanticFrontend 产出（零额外 H2D 拷贝）
     Sophus::SE3f GrabImageRGBD(const cv::Mat& rgb,
                                const cv::Mat& depth,
                                const cv::Mat& prior_dynamic_mask,
@@ -62,7 +61,6 @@ public:
     TrackingState State() const noexcept { return state_; }
     int LastInliers() const noexcept { return matches_inliers_; }
 
-    // 线程安全接口：供 MapMerger 的 OnMergedCallback 调用（绝不阻塞）
     void EnqueueMapMerge(const MergeEvent& ev);
 
 private:

@@ -16,7 +16,6 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
-# Tier 1 最小正交 4 序列（静态回环护栏 + 高密行人 + 广角旋转 + 非先验遮挡）
 TIER1_SEQS = [
     "bonn_static",
     "bonn_crowd2",
@@ -24,7 +23,6 @@ TIER1_SEQS = [
     "bonn_removing_obstructing_box",
 ]
 
-# 机制开关单变量 LOO（围绕当前 YAML 做反转对照）
 SWITCH_SPECS: List[Tuple[str, List[Any]]] = [
     ("PoseOpt.RayAlignedOmega", [0, 1]),
     ("PoseOpt.GncEarlyStop", [0, 1]),
@@ -33,7 +31,6 @@ SWITCH_SPECS: List[Tuple[str, List[Any]]] = [
     ("LoopClosing.DcsScaleRotation", [0, 1]),
 ]
 
-# 1D 物理宽平台锚点（按模块正交分组，兼顾你当前 YAML 的取值）
 RANGE_SPECS: List[Tuple[str, List[Any]]] = [
     ("PoseOpt.ZetaPoint", [0.40, 0.55, 0.70, 0.80]),
     ("PoseOpt.AnnealingSteps", [8, 12, 15]),
@@ -145,7 +142,7 @@ def parse_benchmark_stdout(stdout: str, sequences: List[str]) -> Dict[str, Dict[
         rpe_r_med, rpe_r_std = parse_pm(cells[4])
         track_med, track_std = parse_pm(cells[5])
         time_med, time_std = parse_pm(cells[6])
-        mps_pair = parse_pm(cells[7])  # "866 / 7.36"
+        mps_pair = parse_pm(cells[7])
 
         parsed[seq] = {
             "ate_m": ate_med,
@@ -230,7 +227,6 @@ class BenchmarkRunner:
         self.logs_dir = out_dir / "logs"
         self.logs_dir.mkdir(parents=True, exist_ok=True)
 
-        # 对基础配置文件内容求哈希，确保你修改了基础 YAML 后旧缓存不会误命中
         self.config_sigs = {
             str(p): hashlib.sha256(p.read_bytes()).hexdigest()[:12]
             for p in self.config_paths
@@ -452,7 +448,6 @@ def discover_default_configs(repo_root: Path) -> List[Path]:
     if not cfg_dir.exists():
         return []
     candidates = sorted(cfg_dir.glob("*.yaml"))
-    # 优先挑包含 bonn 或 tum 的配置；若找不到则返回全部 yaml
     matched = [p for p in candidates if any(k in p.stem.lower() for k in ("bonn", "tum"))]
     return matched if matched else candidates
 
@@ -582,7 +577,6 @@ def run_stage_coord(
 
 
 def main() -> None:
-    # 确保 SIGINT/SIGTERM 触发 Python 异常，从而执行 patched_configs 的 finally 还原
     def _handle_term(signum, _frame):
         raise KeyboardInterrupt(f"Received signal {signum}")
 

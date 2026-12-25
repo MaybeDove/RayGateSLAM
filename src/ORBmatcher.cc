@@ -12,7 +12,6 @@ namespace {
 
 constexpr int kHistoLength = 30;
 
-// 收口原版 6 处重复粘贴的旋转一致性直方图过滤逻辑
 class RotationHistogram {
 public:
     void Insert(float angle_diff_deg, int match_idx) {
@@ -53,7 +52,6 @@ private:
     std::array<std::vector<int>, kHistoLength> bins_;
 };
 
-// 将 [K, 32] uint8 描述子展开为 [K, 256] 双极化张量 {-1.0, +1.0}
 torch::Tensor UnpackBipolar(const torch::Tensor& desc_u8, torch::ScalarType dtype) {
     const auto device = desc_u8.device();
     auto shifts = torch::arange(8, torch::TensorOptions().dtype(torch::kUInt8).device(device))
@@ -89,12 +87,10 @@ torch::Tensor ORBmatcher::BatchHammingDistance(const torch::Tensor& desc1,
                             torch::TensorOptions().dtype(torch::kInt32).device(device));
     }
 
-    // GPU 上使用 FP16 触发 cuBLAS TensorCore，CPU 上使用 FP32 走 AVX/MKL
     const auto compute_dtype = device.is_cuda() ? torch::kHalf : torch::kFloat32;
     auto b1 = UnpackBipolar(desc1, compute_dtype);
     auto b2 = UnpackBipolar(desc2.to(device), compute_dtype);
 
-    // d_H = (256 - B1 @ B2^T) / 2
     auto dots = torch::matmul(b1, b2.t()).to(torch::kFloat32);
     return ((256.0f - dots) * 0.5f).round().to(torch::kInt32);
 }
@@ -243,7 +239,6 @@ int ORBmatcher::SearchByReference(const std::shared_ptr<KeyFrame>& ref_kf,
     out_matches.assign(current.NumKeyPoints(), nullptr);
     if (!ref_kf || current.NumKeyPoints() < 2) return 0;
 
-    // 1. 筛选参考关键帧中绑定了有效 MapPoint 的特征索引
     const auto ref_mps = ref_kf->GetMapPointMatches();
     std::vector<int64_t> valid_ref_idx;
     valid_ref_idx.reserve(ref_mps.size());
@@ -254,7 +249,6 @@ int ORBmatcher::SearchByReference(const std::shared_ptr<KeyFrame>& ref_kf,
     }
     if (valid_ref_idx.empty()) return 0;
 
-    // 2. LibTorch GEMM 批量汉明距离矩阵 + topk(2) 一次完成最近邻与次近邻检索
     torch::NoGradGuard no_grad;
     const torch::Device dev = torch::cuda::is_available() ? torch::kCUDA : torch::kCPU;
 
@@ -273,7 +267,6 @@ int ORBmatcher::SearchByReference(const std::shared_ptr<KeyFrame>& ref_kf,
     auto v_acc = vals_cpu.accessor<std::int32_t, 2>();
     auto i_acc = idx_cpu.accessor<int64_t, 2>();
 
-    // 3. Lowe 比率检验 + 冲突消解 + 旋转一致性过滤
     const auto& ref_kps = ref_kf->KeyPoints();
     const auto& cur_kps = current.KeyPoints();
     std::vector<int> best_dist_for_cur(current.NumKeyPoints(), 256);
@@ -321,7 +314,7 @@ int ORBmatcher::Fuse(const std::shared_ptr<KeyFrame>& kf,
     const auto& depths = kf->Depths();
     const auto& inv_s2 = kf->InvLevelSigma2();
     const float bf     = static_cast<float>(cam.bf());
-    const float log_sf = std::log(1.2f);  // 与默认 ORB 尺度因子对齐
+    const float log_sf = std::log(1.2f);
     int n_fused = 0;
 
     for (const auto& mp : candidates) {

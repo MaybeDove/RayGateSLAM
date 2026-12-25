@@ -1,11 +1,4 @@
 #!/usr/bin/env python3
-"""
-3-Panel Real-Time Comparison Demo (MP4 + GIF) for RayGate-SLAM README.md.
-
-  Panel 1 (Left)  : Real RGB stream + online C++ telemetry gates (BH + FS-CL + static kps)
-  Panel 2 (Middle): Mask-Only SLAM (progressive BEV trajectory, live error, drifted 3-D boxes)
-  Panel 3 (Right) : RayGate-SLAM Ours (same metric BEV viewport, tight trajectory & 3-D objects)
-"""
 
 from __future__ import annotations
 
@@ -66,7 +59,7 @@ def find_ffmpeg() -> Optional[str]:
     if exe:
         return exe
     try:
-        import imageio_ffmpeg  # type: ignore
+        import imageio_ffmpeg
         return imageio_ffmpeg.get_ffmpeg_exe()
     except Exception:
         return None
@@ -246,7 +239,6 @@ def compute_shared_limits(gt_t: np.ndarray, full: Dict[str, Any], mask: Dict[str
     arr = np.vstack(anchors)
     lo, hi = arr.min(0), arr.max(0)
 
-    # Gently include drifted Mask-Only features within 1.5 m of clean room bounds
     c_lo, c_hi = lo - 1.5, hi + 1.5
     extras = []
     ok_t = np.all((mask["t"][:, :2] >= c_lo) & (mask["t"][:, :2] <= c_hi), axis=1)
@@ -471,7 +463,6 @@ def main() -> int:
     print(f"[3PANEL] {seq_name} | MaskOnly ATE={arm_mask['ate_cm']:.1f} cm ({len(arm_mask['boxes'])} objs) "
           f"vs. RayGate-SLAM ATE={arm_full['ate_cm']:.1f} cm ({len(arm_full['boxes'])} objs, {fps_txt})")
 
-    # Build figure: 12.2 x 4.25 in @ 112 DPI -> ~1366 x 476 px
     plt.rcParams.update({"font.family": "sans-serif", "font.sans-serif": ["DejaVu Sans", "Arial"]})
     fig = plt.figure(figsize=(12.2, 4.25), dpi=112, facecolor="#FFFFFF")
     ax_rgb = fig.add_axes([0.014, 0.17, 0.355, 0.69])
@@ -492,7 +483,6 @@ def main() -> int:
     st_mask = setup_bev_panel(ax_m, arm_mask, gt_t, "mask_only", xlim, ylim, show_ylabel=True)
     st_full = setup_bev_panel(ax_f, arm_full, gt_t, "full", xlim, ylim, show_ylabel=False)
 
-    # Split bottom legends
     handles_a = [
         Patch(fc=PALETTE["warn"], ec="#D97706", alpha=0.50, lw=0.9, label="Prior mask + BH margin"),
         Patch(fc=PALETTE["ours"], ec=PALETTE["ours"], alpha=0.40, lw=0.9, label="FS 2.5-D conflict mask"),
@@ -511,7 +501,6 @@ def main() -> int:
     fig.legend(handles=handles_bc, loc="lower center", bbox_to_anchor=(0.700, 0.015),
                ncol=4, frameon=False, fontsize=7.2, handlelength=1.3, columnspacing=1.0)
 
-    # Pre-warm causal visibility up to start frame
     start_idx = max(0, args.start)
     end_idx = min(len(rgb_paths), args.end) if args.end > 0 else len(rgb_paths)
     for k in range(0, start_idx, max(1, args.stride)):

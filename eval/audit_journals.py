@@ -75,7 +75,6 @@ def parse_flexible_date(text: Optional[str]) -> Optional[date]:
         return None
     s = re.sub(r"\s+", " ", text.strip())
 
-    # 1. ISO: YYYY-MM-DD (full date only; skip year-only or year-month)
     m = re.search(r"\b(\d{4})-(\d{1,2})-(\d{1,2})\b", s)
     if m:
         try:
@@ -83,7 +82,6 @@ def parse_flexible_date(text: Optional[str]) -> Optional[date]:
         except ValueError:
             return None
 
-    # 2. DD Mon(.) YYYY  (e.g. "23 September 2026" or "12 Jan. 2025")
     m = re.search(r"\b(\d{1,2})\s+([A-Za-z]{3,9})\.?,?\s+(\d{4})\b", s)
     if m:
         mon = MONTH_MAP.get(m.group(2).lower())
@@ -93,7 +91,6 @@ def parse_flexible_date(text: Optional[str]) -> Optional[date]:
             except ValueError:
                 return None
 
-    # 3. Mon(.) DD, YYYY (e.g. "January 12, 2025" or "Apr. 4, 2025")
     m = re.search(r"\b([A-Za-z]{3,9})\.?\s+(\d{1,2}),?\s+(\d{4})\b", s)
     if m:
         mon = MONTH_MAP.get(m.group(1).lower())
@@ -233,7 +230,6 @@ def fetch_openalex_works(
         cursor = next_cursor
         time.sleep(0.12)
 
-    # Sort newest first so sampling focuses on the most recent editorial speed
     records.sort(key=lambda r: (str(r["pub_date"]), r["doi"]), reverse=True)
     return records
 
@@ -310,7 +306,7 @@ def enrich_from_pubmed(
         )
         res = http_get_json(esearch_url, user_agent=user_agent)
         pmids = ((res or {}).get("esearchresult") or {}).get("idlist") or []
-        time.sleep(0.35)  # Respect NCBI 3 req/s rate limit without API key
+        time.sleep(0.35)
         if not pmids:
             continue
 
@@ -426,7 +422,7 @@ def extract_pdf_first_page_text(pdf_path: Path) -> str:
         except Exception:
             pass
     try:
-        import pypdf  # type: ignore
+        import pypdf
         reader = pypdf.PdfReader(str(pdf_path))
         if reader.pages:
             return reader.pages[0].extract_text() or ""
@@ -462,7 +458,6 @@ def enrich_from_local_pdfs(records: List[Dict[str, Any]], pdf_dir: Path) -> int:
                 matched_row = by_doi[cand]
                 break
         if matched_row is None:
-            # Fallback: match trailing IEEE article number in filename (e.g. 3574556.pdf)
             stem_digits = re.findall(r"\d{7,9}", pdf.stem)
             for digits in stem_digits:
                 for doi_key, row in by_doi.items():

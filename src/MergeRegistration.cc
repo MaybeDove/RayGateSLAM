@@ -19,7 +19,6 @@ struct ValidFeature3D {
     float depth_m = 0.0f;
 };
 
-// 提取关键帧中具有可靠 3D 坐标的特征点（优先使用已有有效 MapPoint，缺失时用 RGB-D 深度反投影）
 std::vector<ValidFeature3D> ExtractValid3DFeatures(const KeyFrame& kf, float max_depth_m) {
     const auto mps = kf.GetMapPointMatches();
     const auto& depths = kf.Depths();
@@ -59,7 +58,6 @@ struct Corr3D {
     float max_z = 0.0f;
 };
 
-// 硬件 POPCNT 描述子匹配：Lowe 比率检验 + 双向互为最近邻
 std::vector<Corr3D> MatchFeaturesMutual(const KeyFrame& curr_kf,
                                         const KeyFrame& match_kf,
                                         const std::vector<ValidFeature3D>& feats_curr,
@@ -120,7 +118,6 @@ std::vector<Corr3D> MatchFeaturesMutual(const KeyFrame& curr_kf,
     return corrs;
 }
 
-// Kabsch / Umeyama 6-DoF SE(3) 闭式解（内部双精度保证 SVD 数值稳定）
 bool SolveKabschSE3(const std::vector<Corr3D>& corrs,
                     const std::vector<std::size_t>& indices,
                     Sophus::SE3f& T_dst_src_out) {
@@ -149,7 +146,7 @@ bool SolveKabschSE3(const std::vector<Corr3D>& corrs,
 
     Eigen::Matrix3d S = Eigen::Matrix3d::Identity();
     if ((U * V.transpose()).determinant() < 0.0) {
-        S(2, 2) = -1.0;  // 消除镜像反射，强制 R ∈ SO(3)
+        S(2, 2) = -1.0;
     }
 
     const Eigen::Matrix3d R = U * S * V.transpose();
@@ -163,12 +160,10 @@ bool SolveKabschSE3(const std::vector<Corr3D>& corrs,
 }
 
 bool CheckRigidTriangle(const Corr3D& c0, const Corr3D& c1, const Corr3D& c2, float tol_m) {
-    // 1. 排除共线退化三角形
     const Eigen::Vector3f e01_s = c1.p_src - c0.p_src;
     const Eigen::Vector3f e02_s = c2.p_src - c0.p_src;
     if (e01_s.cross(e02_s).norm() < 1e-3f) return false;
 
-    // 2. 刚体边长不变性预检（在 SVD 前极速剔除明显外点三元组）
     const float d01_s = e01_s.norm();
     const float d02_s = e02_s.norm();
     const float d12_s = (c2.p_src - c1.p_src).norm();
@@ -256,7 +251,6 @@ MergeEstimateResult EstimateMergeSE3(const KeyFrame& curr_kf,
         return result;
     }
 
-    // 两轮全内点 Kabsch 精修
     Sophus::SE3f refined_T = best_T;
     std::vector<std::size_t> refined_inliers = std::move(best_inliers);
     float refined_rmse = best_rmse;

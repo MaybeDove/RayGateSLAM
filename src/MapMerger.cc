@@ -72,10 +72,8 @@ void MapMerger::RequestFinish() {
 void MapMerger::ProcessOneKeyFrame(const std::shared_ptr<KeyFrame>& curr_kf) {
     if (!curr_kf || curr_kf->IsBad() || !atlas_ || !recognizer_) return;
 
-    // 1. 始终先入库，供后续新建子图检索
     recognizer_->AddKeyFrame(curr_kf);
 
-    // 只有一张地图时零开销直接返回
     if (atlas_->NumMaps() <= 1) {
         pending_.reset();
         return;
@@ -84,10 +82,9 @@ void MapMerger::ProcessOneKeyFrame(const std::shared_ptr<KeyFrame>& curr_kf) {
     auto src_map = curr_kf->GetMap();
     auto active_map = atlas_->ActiveMap();
     if (!src_map || !active_map || src_map->Id() != active_map->Id()) {
-        return;  // 跳过过时队列帧
+        return;
     }
 
-    // 2. 跨子图候选检索
     const auto cands = recognizer_->FindMergeCandidates(curr_kf, cfg_.max_place_candidates);
     for (const auto& cand : cands) {
         if (!cand.kf || cand.kf->IsBad() || cand.score < cfg_.min_place_score) continue;
@@ -95,16 +92,13 @@ void MapMerger::ProcessOneKeyFrame(const std::shared_ptr<KeyFrame>& curr_kf) {
         auto dst_map = cand.kf->GetMap();
         if (!dst_map || dst_map->Id() == src_map->Id()) continue;
 
-        // 3. RGB-D 3D-3D SE(3) 几何配准
         const MergeEstimateResult est = EstimateMergeSE3(*curr_kf, *cand.kf, cfg_.reg_cfg);
         if (!est.valid) continue;
 
-        // 4. 时序一致性验证，防动态误融合
         if (!PassTemporalConsistency(src_map->Id(), dst_map->Id(), curr_kf->Id(), est)) {
             continue;
         }
 
-        // 5. 原子焊接 + 接缝优化
         if (ExecuteAtomicMerge(dst_map, src_map, curr_kf, cand.kf, est)) {
             pending_.reset();
             return;
@@ -141,7 +135,6 @@ void MapMerger::WeldSeamPointsAndConnections(
     const std::shared_ptr<KeyFrame>& curr_kf,
     const std::shared_ptr<KeyFrame>& match_kf,
     const std::vector<std::pair<int, int>>& inlier_matches) const {
-    // 1. 直接利用 3D-3D 配准内点对合并重复 MapPoint，建立跨图观测桥接
     for (const auto& [curr_idx, match_idx] : inlier_matches) {
         auto mp_curr  = curr_kf->GetMapPoint(curr_idx);
         auto mp_match = match_kf->GetMapPoint(match_idx);
@@ -159,7 +152,6 @@ void MapMerger::WeldSeamPointsAndConnections(
         }
     }
 
-    // 2. 刷新接缝双侧局部关键帧的共视图连接，打通跨图共视边
     std::unordered_set<std::uint64_t> seen;
     std::vector<std::shared_ptr<KeyFrame>> weld_kfs;
     auto push_kf = [&](const std::shared_ptr<KeyFrame>& kf) {
@@ -185,7 +177,6 @@ bool MapMerger::ExecuteAtomicMerge(const std::shared_ptr<Map>& dst_map,
                                    const MergeEstimateResult& est) {
     if (!dst_map || !src_map || dst_map->Id() == src_map->Id()) return false;
 
-    // 锁序 Step 1: 异步模式下先暂停 LocalMapping，避免并发修改两张图
     bool paused_lm = false;
     if (!synchronous_mode_ && local_mapper_) {
         local_mapper_->RequestStop();
@@ -204,28 +195,21 @@ bool MapMerger::ExecuteAtomicMerge(const std::shared_ptr<Map>& dst_map,
     bool committed = false;
 
     {
-        // 锁序 Step 2: 按 map_id 升序锁两张图的 update_mutex_（防 AB-BA 死锁）
         auto dual_locks = Map::AcquireDualUpdateLocks(*dst_map, *src_map);
 
-        // 二次检查：防止等待期间 src_map 已被清空或合并
         if (src_map->NumKeyFrames() > 0 && dst_map->NumKeyFrames() > 0) {
-            // 锁序 Step 3: 统一坐标变换与归属接管
             dst_map->Absorb(*src_map, est.T_dst_src);
 
-            // 锁序 Step 4: 融合接缝地图点并打通共视图
             WeldSeamPointsAndConnections(curr_kf, match_kf, est.inlier_matches);
 
-            // 锁序 Step 5: 原子切回 dst_map 并移除空 src_map
             committed = atlas_->CommitMapMerge(dst_id, src_id);
 
-            // 锁序 Step 6: 非阻塞入队通知 Tracking（绝不在此回调里抢地图锁）
             if (committed && on_merged_) {
                 on_merged_(MergeEvent{dst_id, src_id, est.T_dst_src});
             }
         }
-    }  // 关键：在此释放 dual_locks，避免下方 LocalBundleAdjustment 重入 dst_map->update_mutex_ 死锁
+    }
 
-    // 锁序 Step 7: 接缝局部 Welding BA（此时 LocalMapping 仍处于暂停状态，零并发冲突）
     if (committed && cfg_.enable_welding_ba && dst_map->NumKeyFrames() > 2) {
         std::atomic<bool> dummy_abort{false};
         Optimizer::LocalBundleAdjustment(curr_kf, &dummy_abort, dst_map);

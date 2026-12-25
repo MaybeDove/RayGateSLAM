@@ -62,7 +62,6 @@ Sophus::SE3f Tracking::GrabImageRGBD(const cv::Mat& rgb,
                                      double timestamp,
                                      const cv::Mat& instance_mask,
                                      const std::vector<SemanticInstance>& semantic_objects) {
-    // 1. 灰度转换与深度归一化（统一为 CV_32F 米）
     cv::Mat gray;
     if (rgb.channels() == 3) {
         cv::cvtColor(rgb, gray, config_.camera.is_rgb ? cv::COLOR_RGB2GRAY : cv::COLOR_BGR2GRAY);
@@ -80,7 +79,6 @@ Sophus::SE3f Tracking::GrabImageRGBD(const cv::Mat& rgb,
         depth_m = depth;
     }
 
-    // 2. ORB 提取 + DynamicHygiene 距离场特征过滤
     auto ext = orb_extractor_->Extract(gray);
     if (std::getenv("RAYGATE_DUMP_DIR")) {
         debug_raw_kps_    = ext.keypoints;
@@ -94,7 +92,6 @@ Sophus::SE3f Tracking::GrabImageRGBD(const cv::Mat& rgb,
                            orb_extractor_->ScaleFactors(),
                            orb_extractor_->InvLevelSigma2());
 
-    // 3. 主跟踪流程
     Track(depth_m, prior_dynamic_mask, instance_mask, semantic_objects);
     return current_frame_.Pose();
 }
@@ -111,7 +108,7 @@ void Tracking::PopulateKeyFrameSemantics(
             SampleInstanceId(instance_mask, kf_data.keypoints[i].pt.x, kf_data.keypoints[i].pt.y);
     }
     for (const auto& obj : semantic_objects) {
-        if (obj.cls_id == 0) continue;  // 先验动态类（person）不进入 3D 静态实例地图
+        if (obj.cls_id == 0) continue;
         kf_data.inst_metas[obj.id] = {obj.id, obj.cls_id, obj.score};
     }
 }
@@ -159,7 +156,6 @@ void Tracking::Track(const cv::Mat& depth_m,
         ok = TrackLocalMap(depth_m, freespace_conflict_mask);
     }
 
-    // 物理速度门控
     bool vel_gate_rejected = false;
     if (ok && last_frame_.HasPose() && current_frame_.HasPose()) {
         const double dt = current_frame_.Timestamp() - last_frame_.Timestamp();
@@ -429,7 +425,6 @@ bool Tracking::TrackLocalMap(const cv::Mat& depth_m, cv::Mat& freespace_conflict
 }
 
 void Tracking::SearchLocalPoints(const cv::Mat& depth_m, cv::Mat& freespace_conflict_mask) {
-    // 1. 记录当前帧已匹配的地图点，避免重复投影
     std::unordered_set<std::uint64_t> already_matched;
     already_matched.reserve(current_frame_.MapPoints().size());
     for (auto& mp : current_frame_.MapPoints()) {
@@ -441,7 +436,6 @@ void Tracking::SearchLocalPoints(const cv::Mat& depth_m, cv::Mat& freespace_conf
 
     if (local_mps_.empty() || !current_frame_.HasPose()) return;
 
-    // 2. 单遍 Eigen 视锥投影 + Free-Space 深度冲突门控（零张量分配、零重复投影）
     std::vector<FreeSpaceConflict> close_conflicts;
     close_conflicts.reserve(64);
 

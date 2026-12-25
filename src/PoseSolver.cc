@@ -55,7 +55,6 @@ public:
 
         const RobustPoseResult res = optimizer_.optimize(pairs, frame.Pose());
         if (!res.success || res.outliers.size() != pairs.size() || !res.T_cw.matrix().allFinite()) {
-            // 安全回退到 g2o 后端
             const int fallback_inliers = Optimizer::PoseOptimization(frame);
             return {fallback_inliers, fallback_inliers >= config_.min_inliers, true};
         }
@@ -75,7 +74,6 @@ public:
             return {gnc_inliers, res.converged, false};
         }
 
-        // 可选 g2o HybridRefine：固定 GNC 外点后精修，未通过跳变验收则无损回滚
         const Sophus::SE3f T_gnc = frame.Pose();
         const auto outliers_gnc  = outliers;
         const int refined_inliers = Optimizer::PoseOptimization(frame);

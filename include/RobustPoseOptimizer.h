@@ -61,7 +61,6 @@ public:
     RobustPoseResult optimize(const Correspondences& correspondences,
                               const Sophus::SE3f& initial_T_cw) const;
 
-    // F2.3 生产级解析雅可比与正规方程装配（与 anisoGnStep 共享唯一实现）
     static Eigen::Matrix<double, 3, 6> computePointJacobian(const Eigen::Vector3d& pred_cam);
 
     static AnisoGnLinearization evaluateAnisoGnSystem(const Correspondences& correspondences,

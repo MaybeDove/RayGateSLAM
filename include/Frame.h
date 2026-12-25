@@ -17,7 +17,6 @@
 
 namespace ray_gate_slam {
 
-// 纯值语义投影结果：彻底替代原版污染 MapPoint 的 mTrackProjX/Y 等字段
 struct FrustumProjection {
     float u = 0.0f;
     float v = 0.0f;
@@ -40,28 +39,22 @@ public:
           std::vector<float> scale_factors,
           std::vector<float> inv_level_sigma2);
 
-    // 位姿管理
     void SetPose(const Sophus::SE3f& T_cw);
     bool HasPose() const noexcept { return has_pose_; }
     const Sophus::SE3f& Pose() const noexcept { return T_cw_; }
     Sophus::SE3f PoseInverse() const noexcept { return T_wc_; }
     const Eigen::Vector3f& CameraCenter() const noexcept { return T_wc_.translation(); }
 
-    // 零副作用视锥投影（单点）
     std::optional<FrustumProjection> ProjectToFrustum(const MapPoint& mp,
                                                       float viewing_cos_limit) const;
 
-    // 空间网格特征检索（支持尺度区间过滤，零拷贝 cell 引用）
     std::vector<int> GetFeaturesInArea(float x, float y, float radius,
                                        int min_level = -1, int max_level = -1) const;
 
-    // 反投影单个特征点至世界坐标系
     bool UnprojectPoint(int kp_idx, Eigen::Vector3f& world_pt) const;
 
-    // 打包为 KeyFrameData，无缝对接候选 2 的 KeyFrame 构造
     KeyFrameData ToKeyFrameData() const;
 
-    // 基础访问器
     std::uint64_t Id() const noexcept { return id_; }
     double Timestamp() const noexcept { return timestamp_; }
     std::size_t NumKeyPoints() const noexcept { return keypoints_.size(); }

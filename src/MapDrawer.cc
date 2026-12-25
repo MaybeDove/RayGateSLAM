@@ -23,7 +23,6 @@ constexpr std::array<std::array<float, 3>, 6> kMapColors = {{
     {0.0f, 1.0f, 1.0f}
 }};
 
-// 使用 OpenGL 顶点数组一次性批量提交连续 [N, 3] float32 点云，替代逐点 glVertex3f
 void DrawPointCloudBuffer(const float* xyz_ptr, GLsizei count, float point_size,
                           float r, float g, float b) {
     if (!xyz_ptr || count <= 0) return;
@@ -68,7 +67,6 @@ void MapDrawer::DrawMapPoints() const {
     auto active_map = atlas_->ActiveMap();
     if (!active_map) return;
 
-    // 1. 全部地图点（黑色）：直接复用 LibTorch ExportPointCloudTensor 的连续 [N, 3] 内存批量提交
     torch::NoGradGuard no_grad;
     torch::Tensor all_pts = active_map->ExportPointCloudTensor(torch::kCPU).contiguous();
     if (all_pts.size(0) > 0) {
@@ -77,7 +75,6 @@ void MapDrawer::DrawMapPoints() const {
                              config_.point_size, 0.0f, 0.0f, 0.0f);
     }
 
-    // 2. 局部参考地图点（红色）：收集为连续 float 缓冲一次性提交
     const auto ref_mps = active_map->GetReferenceMapPoints();
     if (ref_mps.empty()) return;
 
@@ -123,7 +120,6 @@ void MapDrawer::DrawKeyFrames(bool draw_kf, bool draw_graph) const {
             glPopMatrix();
         }
 
-        // 绘制其他历史子地图关键帧（修复原版 mfFrameColors 越界 Bug，安全取模）
         for (const auto& m : atlas_->GetAllMaps()) {
             if (!m || m->Id() == active_map->Id()) continue;
             const auto& col = kMapColors[m->Id() % kMapColors.size()];
@@ -148,7 +144,6 @@ void MapDrawer::DrawKeyFrames(bool draw_kf, bool draw_graph) const {
             if (!kf || kf->IsBad()) continue;
             const Eigen::Vector3f ow = kf->GetCameraCenter();
 
-            // 共视图强边（weight >= 100）
             for (const auto& cov : kf->GetCovisiblesByWeight(100)) {
                 if (!cov || cov->IsBad() || cov->Id() < kf->Id()) continue;
                 const Eigen::Vector3f ow2 = cov->GetCameraCenter();
@@ -156,7 +151,6 @@ void MapDrawer::DrawKeyFrames(bool draw_kf, bool draw_graph) const {
                 glVertex3f(ow2.x(), ow2.y(), ow2.z());
             }
 
-            // 生成树父边
             if (auto parent = kf->GetParent(); parent && !parent->IsBad()) {
                 const Eigen::Vector3f owp = parent->GetCameraCenter();
                 glVertex3f(ow.x(), ow.y(), ow.z());

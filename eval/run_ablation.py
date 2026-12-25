@@ -16,7 +16,7 @@ EVAL_DIR = Path(__file__).resolve().parent
 if str(EVAL_DIR) not in sys.path:
     sys.path.insert(0, str(EVAL_DIR))
 
-from eval_common import (  # noqa: E402
+from eval_common import (
     atomic_write_json,
     atomic_write_text,
     compute_config_signatures,
@@ -63,7 +63,6 @@ SHORT_NAMES = {
     "bonn_placing_nonobstructing_box": "place_no",
 }
 
-# 4 个宏观原子模块：(短名, 论文名称, 开启覆写, 关闭覆写)
 MODULE_ORDER = ["GNC", "BH", "FS", "DCS"]
 MODULE_SPECS: Dict[str, Tuple[str, Dict[str, Any], Dict[str, Any]]] = {
     "GNC": (
@@ -96,7 +95,6 @@ MODULE_SPECS: Dict[str, Tuple[str, Dict[str, Any], Dict[str, Any]]] = {
     ),
 }
 
-# 4 个留存细粒度子机制（在冻结参数 Full 上逐项 LOO；建议在 Phase 2 剪枝前归档）
 SUB_REFINEMENT_SPECS: List[Tuple[str, str, Dict[str, Any]]] = [
     ("SUB_wo_RayAlignedOmega", "Full w/o Ray-Ω (RayAlignedOmega)", {"PoseOpt.RayAlignedOmega": 0}),
     ("SUB_wo_FS_Cons3x3", "Full w/o FS-C3 (Conservative3x3)", {"Hygiene.FreeSpaceConservative3x3": 0}),
@@ -111,7 +109,7 @@ FULL_SUB_VID = "SUB_FULL"
 @dataclass(frozen=True)
 class AblationVariant:
     vid: str
-    group: str  # "factorial" | "sub"
+    group: str
     label: str
     overrides: Dict[str, Any]
     sem: Optional[int] = None
@@ -462,7 +460,6 @@ def format_report_md(
             lines.append(f"| `{v.vid}` | {v.label} | **{d_ate}** | {d_acc} | {d_trk} | {d_ms} |")
         return "\n".join(lines) + "\n"
 
-    # Factorial 排行榜（仅纳入当前指纹缓存中的 factorial 条目）
     ranked = []
     for vid in all_data:
         parsed = parse_canonical_id(vid)

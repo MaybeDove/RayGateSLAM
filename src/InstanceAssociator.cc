@@ -48,7 +48,6 @@ void InstanceAssociator::AssociateKeyFrame(const std::shared_ptr<KeyFrame>& kf) 
     const auto  mps       = kf->GetMapPointMatches();
     if (local_ids.size() != mps.size() || metas.empty()) return;
 
-    // 1. 按当前帧 2D local_id 聚合有效地图点；背景点记轻量背景票
     std::unordered_map<std::uint16_t, std::vector<std::shared_ptr<MapPoint>>> groups;
     for (std::size_t i = 0; i < mps.size(); ++i) {
         const auto& mp = mps[i];
@@ -71,7 +70,6 @@ void InstanceAssociator::AssociateKeyFrame(const std::shared_ptr<KeyFrame>& kf) 
         const int   cls_id = meta_it->second.cls_id;
         const float score  = meta_it->second.score;
 
-        // 2. 统计组内已归属地图点对全局 3D 实例的投票（仅统计同类别实例）
         std::unordered_map<std::uint64_t, int> votes;
         int total_assigned = 0;
         for (const auto& mp : group_mps) {
@@ -101,7 +99,6 @@ void InstanceAssociator::AssociateKeyFrame(const std::shared_ptr<KeyFrame>& kf) 
             }
         }
 
-        // 3. 三分支决策：命中已有 / 合并碎片 / 新建全局实例
         std::uint64_t target_gid = 0;
         const bool matched_existing =
             (best_id != 0) &&
@@ -123,7 +120,6 @@ void InstanceAssociator::AssociateKeyFrame(const std::shared_ptr<KeyFrame>& kf) 
 
         if (target_gid == 0) continue;
 
-        // 4. 反向写回投票并登记地图点
         auto& obj = objects_[target_gid];
         obj.obs_frames += 1;
         for (const auto& mp : group_mps) {

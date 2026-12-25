@@ -57,7 +57,6 @@ def associate(est, gt, max_diff=0.02):
 
 
 def align_se3(P_est, P_gt):
-    # Umeyama / Kabsch 6-DoF: P_gt ≈ R @ P_est + t
     mu_e = P_est.mean(axis=0)
     mu_g = P_gt.mean(axis=0)
     W = (P_gt - mu_g).T @ (P_est - mu_e)
@@ -94,13 +93,11 @@ def main():
     gt_m = np.array([gt[j] for _, j in matches])
     est_idx = np.array([i for i, _ in matches])
 
-    # 1. Per-frame ATE (6-DoF SE(3) aligned)
     R, t = align_se3(est_m[:, 1:4], gt_m[:, 1:4])
     est_aligned = (est_m[:, 1:4] @ R.T) + t
     ate_errs = np.linalg.norm(est_aligned - gt_m[:, 1:4], axis=1)
     ate_rmse = float(np.sqrt(np.mean(ate_errs ** 2)))
 
-    # 2. Per-frame RPE (consecutive matched frames)
     T_est = [pose_to_mat(r) for r in est_m]
     T_gt = [pose_to_mat(r) for r in gt_m]
 

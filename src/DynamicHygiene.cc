@@ -63,23 +63,18 @@ bool DynamicHygiene::BirthGate::Allows(const cv::Point2f& pt) const {
     const float d0 = depth_m_.at<float>(y, x);
     if (!(d0 > 0.0f) || !std::isfinite(d0)) return false;
 
-    // 无任何动态/遮挡掩膜时，有效深度点直接放行
     if (!has_prior_ && !has_fs_) return true;
 
-    // 1. 内环检查：等价于 (Dilate(raw_prior, r_dilate_) | freespace)[y, x] != 0
     if (has_fs_ && freespace_mask_.at<std::uint8_t>(y, x) != 0) return false;
     if (has_prior_ && AnyNonZeroInBox(raw_prior_mask_, x, y, r_dilate_)) return false;
 
     if (r_birth_ <= 0) return true;
 
-    // 2. 外环带检查：等价于 max_pool2d(dyn_body, r_birth_)[y, x] > 0
-    //    纯静态安全区（不在动态边缘带内）直接放行，免扫深度邻域
     const bool in_halo =
         (has_fs_ && AnyNonZeroInBox(freespace_mask_, x, y, r_birth_)) ||
         (has_prior_ && AnyNonZeroInBox(raw_prior_mask_, x, y, r_dilate_ + r_birth_));
     if (!in_halo) return true;
 
-    // 3. 仅对落在动态边缘带内的候选点检验局部深度极差（带早退）
     const int y0 = std::max(0, y - r_birth_);
     const int y1 = std::min(rows_ - 1, y + r_birth_);
     const int x0 = std::max(0, x - r_birth_);
@@ -199,12 +194,10 @@ bool DynamicHygiene::CheckFreeSpaceConflict(
 
     float z_check = 0.0f;
     if (!cfg_.freespace_conservative_3x3) {
-        // 基线单像素采样（A/B 严格对照口径）
         const float z_obs = depth_m.at<float>(v, u);
         if (!(z_obs > 0.1f) || !std::isfinite(z_obs)) return false;
         z_check = z_obs;
     } else {
-        // FS-C3: Dynablox 风格 3x3 保守邻域采样（取最大有效深度，要求至少半数像素有效）
         const int y0 = std::max(0, v - 1);
         const int y1 = std::min(depth_m.rows - 1, v + 1);
         const int x0 = std::max(0, u - 1);
@@ -225,7 +218,6 @@ bool DynamicHygiene::CheckFreeSpaceConflict(
                 }
             }
         }
-        // 深度空洞边缘有效像素不足，或邻域内最大深度仍未显著近于地图点 -> 不判冲突
         if (valid_cells * 2 < total_cells || !(z_max > 0.1f)) {
             return false;
         }
@@ -250,7 +242,6 @@ cv::Mat DynamicHygiene::BuildFreeSpaceMask(
     }
 
     if (!cfg_.freespace_local_cluster) {
-        // 基线全局计数断崖模式（A/B 严格对照口径）
         const std::size_t min_cnt =
             static_cast<std::size_t>(std::max(1, cfg_.freespace_min_conflicts));
         if (close_conflicts.size() < min_cnt) {
@@ -264,7 +255,6 @@ cv::Mat DynamicHygiene::BuildFreeSpaceMask(
         return mask;
     }
 
-    // FS-CL: 2.5D 空间局部聚类门控 + 焦距归一化物理半径
     const int min_neighbors = std::max(1, cfg_.freespace_cluster_min_neighbors);
     const std::size_t n = close_conflicts.size();
     if (n <= static_cast<std::size_t>(min_neighbors)) {

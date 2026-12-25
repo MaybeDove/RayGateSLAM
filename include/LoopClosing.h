@@ -36,7 +36,6 @@ public:
     void RequestFinish();
     bool IsFinished() const noexcept { return finished_.load(std::memory_order_acquire); }
 
-    // 显式 DCS 尺度因子 s in [0, 1]（信息矩阵缩放为 s^2）；err 为 Sophus::SE3d::log() ([rho, phi])
     static double ComputeDcsScale(const Sophus::SE3d::Tangent& err, const LoopClosingConfig& cfg) noexcept;
 
 private:

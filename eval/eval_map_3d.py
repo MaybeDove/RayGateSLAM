@@ -117,7 +117,6 @@ def eval_single_run(
     inlier_thresh: float,
 ) -> Dict[str, float]:
     traj_path = run_dir / "CameraTrajectory.txt"
-    # 1. 计算 Bonn 官方变换矩阵 T_g = T_ROS^{-1} @ T_0 @ T_ROS @ T_m
     ts_est, t_est, q_est = load_tum_traj(traj_path)
     ts_gt, t_gt, q_gt = load_tum_traj(gt_traj_path)
 
@@ -130,7 +129,6 @@ def eval_single_run(
     T_gt_0 = pose_to_se3(t_gt[i0_gt], q_gt[i0_gt])
     T_g = BONN_T_ROS_INV @ T_gt_0 @ BONN_T_ROS @ BONN_T_M
 
-    # 2. 在首帧相机坐标系下用 TSDF 融合静态表面
     samples = load_associations(dataset_dir, assoc_path)
     ts_rgb = np.array([s[0] for s in samples], dtype=np.float64)
     rgb_matches = associate_timestamps(ts_est, ts_rgb)
@@ -155,7 +153,6 @@ def eval_single_run(
             color, depth, depth_scale=depth_scale, depth_trunc=depth_trunc, convert_rgb_to_intensity=False
         )
 
-        # 相对首帧的相机位姿
         T_wc_rel = T_est_0_inv @ pose_to_se3(t_est[i_est], q_est[i_est])
         volume.integrate(rgbd, intrinsic, np.linalg.inv(T_wc_rel))
         integrated += 1
@@ -167,10 +164,8 @@ def eval_single_run(
     if len(recon_pcd.points) == 0:
         raise RuntimeError(f"Empty reconstructed point cloud for {run_dir}")
 
-    # 整体变换到 Bonn 激光真值坐标系
     recon_pcd.transform(T_g)
 
-    # 3. 计算 Accuracy (Recon -> GT) 与 Completion (GT -> Recon)
     d_acc = np.asarray(recon_pcd.compute_point_cloud_distance(gt_pcd), dtype=np.float64)
     d_comp = np.asarray(gt_pcd.compute_point_cloud_distance(recon_pcd), dtype=np.float64)
 
@@ -192,7 +187,6 @@ def main():
     parser.add_argument("--gt_traj", type=Path, required=True, help="Path to groundtruth.txt.")
     parser.add_argument("--gt_ply", type=Path, required=True, help="Path to Bonn laser GT .ply point cloud.")
 
-    # 默认内参为 Bonn RGB-D (Asus Xtion Pro Live)
     parser.add_argument("--width", type=int, default=640)
     parser.add_argument("--height", type=int, default=480)
     parser.add_argument("--fx", type=float, default=542.822841)

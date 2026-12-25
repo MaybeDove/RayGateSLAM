@@ -28,10 +28,8 @@ public:
     Viewer(const Viewer&) = delete;
     Viewer& operator=(const Viewer&) = delete;
 
-    // 渲染主循环（通常在独立线程启动）
     void Run();
 
-    // 线程安全控制（condition_variable + atomic，零 usleep）
     void RequestStop();
     void Release();
     void RequestFinish();

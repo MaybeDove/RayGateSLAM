@@ -11,7 +11,7 @@ from typing import Dict, List, Optional, Tuple
 import numpy as np
 
 try:
-    import cv2  # type: ignore
+    import cv2
 except ImportError:
     cv2 = None
 
@@ -156,7 +156,6 @@ def main() -> int:
     print(f"Dataset dir : {dataset_dir}")
     print(f"Run dir     : {run_dir}\n")
 
-    # 1. Inspect run_meta.json (checks submap splits & corrupt frame reads)
     if meta_path.exists():
         meta = json.loads(meta_path.read_text(encoding="utf-8"))
         sm = meta.get("sparse_map", {})
@@ -197,7 +196,6 @@ def main() -> int:
         f"dropped={n_dropped} | assoc_covered_by_gt={n_gt_cov}/{n_assoc} ({100.0 * n_gt_cov / max(1, n_assoc):.2f}%)"
     )
 
-    # 2. Group contiguous dropped intervals
     intervals: List[Tuple[int, int]] = []
     in_gap = False
     start_i = 0
@@ -225,7 +223,6 @@ def main() -> int:
         dur = assoc[b][0] - assoc[a][0]
         t_rel = assoc[a][0] - t0
 
-        # Check max GT motion across the 3 frames leading into the drop
         max_dt_m, max_drot, max_step_dt = 0.0, 0.0, 0.0
         has_gt = False
         for k in range(max(1, a - 2), min(n_assoc, a + 2)):
@@ -281,7 +278,6 @@ def main() -> int:
                 preview_indices.append((f"r{rank}_pre_{a-1}", a - 1))
             preview_indices.append((f"r{rank}_mid_{mid_i}", mid_i))
 
-    # 3. Per-segment ATE error profile (locate where the 5.92 cm comes from)
     est_matched_idx, gt_matched_idx = [], []
     for i, t_e in enumerate(est_ts):
         j = match_nearest(float(t_e), gt_ts, max_diff=0.02)
@@ -309,7 +305,6 @@ def main() -> int:
             t_e_bin = e_ts[idxs[-1]] - t0
             print(f"    Bin {bi:2d} (t={t_s:6.1f}..{t_e_bin:6.1f}s, n={len(idxs):4d}): RMSE={b_rmse:.4f} m | Max={errs[idxs].max():.4f} m")
 
-    # 4. Optional visual contact sheet of top drop frames
     if args.save_preview and cv2 is not None and preview_indices:
         tiles = []
         for label, idx in preview_indices[:6]:

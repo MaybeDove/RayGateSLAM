@@ -20,14 +20,13 @@ constexpr int kMinMapKeyFramesForLoop = 15;
 constexpr std::uint64_t kMinLoopKfGap = 25;
 
 struct PoseGraphEdge {
-    int i;                  // 源关键帧索引
-    int j;                  // 目标关键帧索引
-    Sophus::SE3d Z_ji;      // 相对位姿观测：T_j * T_i^{-1}
-    double weight;          // 边权重（里程计 / 共视 / 闭环）
-    bool is_loop = false;   // 是否为闭环边（启用 DCS 鲁棒核）
+    int i;
+    int j;
+    Sophus::SE3d Z_ji;
+    double weight; 
+    bool is_loop = false;
 };
 
-// 纯 Eigen Sparse + Sophus SE(3) 左扰动高斯-牛顿 / LM 位姿图优化（闭环边启用显式 DCS）
 bool OptimizePoseGraph(std::vector<Sophus::SE3d>& poses,
                        const std::vector<PoseGraphEdge>& edges,
                        int fixed_idx,
@@ -61,7 +60,6 @@ bool OptimizePoseGraph(std::vector<Sophus::SE3d>& poses,
             const Vec6d err = E.log();
             if (!err.allFinite()) continue;
 
-            // 左扰动雅可比：e(dx) ~= e + Ad(Z_ji^{-1}) * dx_j - Ad(E) * dx_i
             const Mat6d J_i = -E.Adj();
             const Mat6d J_j = edge.Z_ji.inverse().Adj();
 
@@ -81,7 +79,6 @@ bool OptimizePoseGraph(std::vector<Sophus::SE3d>& poses,
             b.segment<6>(6 * edge.j) += w * J_j.transpose() * err;
         }
 
-        // 固定锚点关键帧（强先验）+ LM 阻尼
         for (int k = 0; k < dim; ++k) {
             triplets.emplace_back(k, k, lambda);
         }
@@ -121,7 +118,6 @@ double LoopClosing::ComputeDcsScale(const Sophus::SE3d::Tangent& err, const Loop
     if (!cfg.use_dcs) return 1.0;
     if (!err.allFinite() || !(cfg.dcs_phi > 0.0)) return 0.0;
 
-    // Sophus::SE3d::log() 布局：[0..2] = rho (平移切向量), [3..5] = phi (旋转切向量)
     const double e2 = cfg.dcs_scale_rotation
         ? (err.head<3>().squaredNorm() +
            (cfg.dcs_rot_scale_m * cfg.dcs_rot_scale_m) * err.tail<3>().squaredNorm())
@@ -146,8 +142,7 @@ LoopClosing::~LoopClosing() {
 void LoopClosing::InsertKeyFrame(std::shared_ptr<KeyFrame> kf) {
     if (!kf || kf->IsBad()) return;
 
-    // 同步模式：直接在调用线程内执行回环检测与矫正，消除与 Tracking 的线程竞态
-    if (config_.mapping.synchronous_local_mapping) {  // 以 SystemConfig 中 Mapping.Synchronous 对应字段为准
+    if (config_.mapping.synchronous_local_mapping) {
         ProcessKeyFrame(kf);
         return;
     }
@@ -223,15 +218,12 @@ bool LoopClosing::DetectLoop(const std::shared_ptr<KeyFrame>& current_kf,
 
     for (const auto& cand : candidates) {
         if (!cand.kf || cand.kf->IsBad()) continue;
-        // 严格同图隔离 + 强制时间间隔（避免近邻帧伪回环与跨图串扰）
         if (cand.kf->GetMap() != cur_map) continue;
         if (current_kf->Id() <= cand.kf->Id() + kMinLoopKfGap) continue;
 
         const MergeEstimateResult reg = EstimateMergeSE3(*current_kf, *cand.kf, reg_cfg);
         if (!reg.valid) continue;
 
-        // T_dst_src 满足 p_w_match = T_dst_src * p_w_cur
-        // 转换为相机系相对观测：T_cur_match = T_cw_cur * T_dst_src^{-1} * T_cw_match^{-1}
         const Sophus::SE3f T_cur_match =
             current_kf->GetPose() * reg.T_dst_src.inverse() * cand.kf->GetPose().inverse();
         out_match = {cand.kf, T_cur_match, reg.inliers};
@@ -242,7 +234,6 @@ bool LoopClosing::DetectLoop(const std::shared_ptr<KeyFrame>& current_kf,
 
 void LoopClosing::ApplyLoopCorrection(const std::shared_ptr<KeyFrame>& current_kf,
                                       const LoopCandidateMatch& loop_match) {
-    // RAII 暂停守卫：确保任何返回/异常路径都精确配对 Release()
     struct ScopedLocalMapperStop {
         LocalMapping* lm = nullptr;
         explicit ScopedLocalMapperStop(LocalMapping* mapper) : lm(mapper) {
@@ -258,7 +249,6 @@ void LoopClosing::ApplyLoopCorrection(const std::shared_ptr<KeyFrame>& current_k
     const bool sync_mode = config_.mapping.synchronous_local_mapping;
     ScopedLocalMapperStop lm_guard(sync_mode ? nullptr : local_mapper_.get());
 
-    // 1. 仅异步模式下等待 LocalMapping 后台线程进入暂停态
     if (!sync_mode && local_mapper_) {
         while (!local_mapper_->IsStopped() && !local_mapper_->IsFinished()) {
             if (finish_requested_.load(std::memory_order_acquire)) {
@@ -271,7 +261,6 @@ void LoopClosing::ApplyLoopCorrection(const std::shared_ptr<KeyFrame>& current_k
     auto active_map = current_kf->GetMap();
     if (!active_map) return;
 
-    // 2. 收集当前地图全部有效关键帧并按 ID 排序
     std::vector<std::shared_ptr<KeyFrame>> all_kfs;
     for (const auto& kf : active_map->GetAllKeyFrames()) {
         if (kf && !kf->IsBad()) all_kfs.push_back(kf);
@@ -297,7 +286,6 @@ void LoopClosing::ApplyLoopCorrection(const std::shared_ptr<KeyFrame>& current_k
     auto it_match = kf_to_idx.find(loop_match.matched_kf->Id());
     if (it_cur == kf_to_idx.end() || it_match == kf_to_idx.end()) return;
 
-    // 3. 构建 Essential Graph 边集：顺序边 + 强共视边 + 历史/当前闭环边
     const PersistentLoopEdge new_loop_edge{
         loop_match.matched_kf->Id(),
         current_kf->Id(),
@@ -337,18 +325,15 @@ void LoopClosing::ApplyLoopCorrection(const std::shared_ptr<KeyFrame>& current_k
     }
     edges.push_back({it_match->second, it_cur->second, new_loop_edge.T_cur_match, 2.0, true});
 
-    // 4. 执行全局 6-DoF 位姿图优化（固定地图原点关键帧 0，保持多轮闭环坐标系稳定）
     if (!OptimizePoseGraph(opt_poses, edges, /*fixed_idx=*/0, config_.loop_closing, /*max_iters=*/12)) {
         return;
     }
 
-    // 仅在位姿图优化成功后才持久化新闭环边（避免失败边污染后续闭环）
     if (config_.loop_closing.persistent_loops) {
         std::lock_guard<std::mutex> lock(queue_mutex_);
         loop_edges_.push_back(new_loop_edge);
     }
 
-    // 5. 原子更新全部关键帧位姿，并按参考关键帧同步更新全部地图点
     auto map_lock = active_map->AcquireUpdateLock();
     for (std::size_t idx = 0; idx < all_kfs.size(); ++idx) {
         all_kfs[idx]->SetPose(opt_poses[idx].cast<float>());

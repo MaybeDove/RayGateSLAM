@@ -11,13 +11,11 @@ namespace {
 
 namespace F = torch::nn::functional;
 
-// 统计两帧之间共享的 256-bit 量化词桶计数与局部描述子汉明近似分
 float ComputeDescriptorOverlapScore(const KeyFrame& kf_a, const KeyFrame& kf_b) {
     const auto& descs_a = kf_a.Descriptors();
     const auto& descs_b = kf_b.Descriptors();
     if (descs_a.empty() || descs_b.empty()) return 0.0f;
 
-    // 将每个 32 字节描述子的前 2 字节作为粗粒度词桶索引（0..65535）
     std::unordered_map<std::uint16_t, int> bucket_a;
     bucket_a.reserve(descs_a.size());
     for (const auto& d : descs_a) {
@@ -43,7 +41,7 @@ float ComputeDescriptorOverlapScore(const KeyFrame& kf_a, const KeyFrame& kf_b) 
 
 torch::Tensor PlaceRecognizer::BuildKfSignature(const KeyFrame& kf, torch::Device device) {
     torch::NoGradGuard no_grad;
-    auto desc_u8 = kf.GetDescriptorsTensor(device);  // [N, 32] uint8
+    auto desc_u8 = kf.GetDescriptorsTensor(device);
     if (desc_u8.size(0) == 0) {
         return torch::zeros({256}, torch::TensorOptions().dtype(torch::kFloat32).device(device));
     }
@@ -67,13 +65,11 @@ torch::Tensor PlaceRecognizer::ComputeCosineSimilarity(const torch::Tensor& quer
                                F::NormalizeFuncOptions().p(2.0).dim(1));
     auto g_norm = F::normalize(gallery_feats.to(torch::kFloat32).to(q_norm.device()),
                                F::NormalizeFuncOptions().p(2.0).dim(1));
-    // [1, D] @ [D, N] -> [1, N] -> [N]
     return torch::matmul(q_norm, g_norm.t()).squeeze(0);
 }
 
 void PlaceRecognizer::AddKeyFrame(const std::shared_ptr<KeyFrame>& kf) {
     if (!kf || kf->IsBad()) return;
-    // 256 维向量检索在 CPU 上耗时 < 0.2 ms，避免后台线程触发 CUDA 同步抢占 SemanticFrontend
     IndexedEntry entry{kf, BuildKfSignature(*kf, torch::kCPU)};
 
     std::unique_lock lock(mutex_);
@@ -114,7 +110,6 @@ std::vector<PlaceCandidate> PlaceRecognizer::ScoreAndRankCandidates(
         scored.push_back({candidates[i].kf, total_score});
     }
 
-    // 严格全序：分数降序，平局按 kf->Id() 升序（天然确定性）
     std::sort(scored.begin(), scored.end(), [](const PlaceCandidate& a, const PlaceCandidate& b) {
         if (std::abs(a.score - b.score) > 1e-6f) return a.score > b.score;
         return a.kf->Id() < b.kf->Id();

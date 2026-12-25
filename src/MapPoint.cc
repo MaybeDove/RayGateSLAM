@@ -25,7 +25,6 @@ MapPoint::MapPoint(const Eigen::Vector3f& world_pos,
       descriptor_(descriptor) {}
 
 int MapPoint::HammingDistance(const OrbDescriptor& a, const OrbDescriptor& b) noexcept {
-    // 256-bit = 4 x uint64_t，直接走硬件 POPCNT 指令
     std::uint64_t wa[4], wb[4];
     std::memcpy(wa, a.data(), 32);
     std::memcpy(wb, b.data(), 32);
@@ -69,7 +68,6 @@ void MapPoint::EraseObservation(std::uint64_t kf_id) {
 
         auto ref = ref_kf_.lock();
         if (!ref || ref->Id() == kf_id) {
-            // 修复原版空 map 解引用 Bug：有序 map 首元素即为最小 kf_id
             if (!observations_.empty()) {
                 ref_kf_ = observations_.begin()->second.kf;
             } else {
@@ -217,7 +215,6 @@ void MapPoint::ComputeDistinctiveDescriptor() {
     }
     if (descs.empty()) return;
 
-    // 替代原版非法 VLA：使用连续 std::vector 矩阵 + 硬件 POPCNT
     const std::size_t n = descs.size();
     std::vector<int> dists(n * n, 0);
     for (std::size_t i = 0; i < n; ++i) {
@@ -305,7 +302,6 @@ int MapPoint::PredictScale(float current_dist, float log_scale_factor, int n_lev
 }
 
 void MapPoint::RecomputeCachedSemanticLocked() {
-    // 1. 计算主导类别与置信度占比（平局按 cls_id 升序确定性打破）
     int best_cls = -1;
     float best_score = 0.0f;
     float total_score = 0.0f;
@@ -321,13 +317,11 @@ void MapPoint::RecomputeCachedSemanticLocked() {
     cached_sem_.semantic_class   = best_cls;
     cached_sem_.class_confidence = (total_score > 1e-6f) ? (best_score / total_score) : 0.0f;
 
-    // 若背景占主导，清零对外暴露的实例归属
     if (best_cls < 0) {
         cached_sem_.instance_id = 0;
         return;
     }
 
-    // 2. 计算主导全局 3D 实例 ID（平局按 inst_id 升序确定性打破）
     std::uint64_t best_inst = 0;
     int best_votes = 0;
     for (const auto& [inst_id, cnt] : inst_votes_) {

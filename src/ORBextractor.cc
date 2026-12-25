@@ -1,6 +1,6 @@
 #include "ORBextractor.h"
 
-#include "OrbPattern.h"  // 内部数据文件：原样保留 ORB-SLAM3 的 constexpr int kOrbBitPattern31[1024]
+#include "OrbPattern.h"
 
 #include <opencv2/features2d.hpp>
 #include <opencv2/imgproc.hpp>
@@ -24,9 +24,6 @@ constexpr int kHalfPatchSize = 15;
 constexpr int kEdgeThreshold = 19;
 constexpr float kDegToRad    = 3.14159265358979323846f / 180.0f;
 
-// ---------------------------------------------------------------------------
-// 1. 内部四叉树节点（彻底隐藏于 .cc，修复内存 4 倍膨胀与非确定性平局排序）
-// ---------------------------------------------------------------------------
 struct QuadNode {
     std::vector<cv::KeyPoint> keys;
     cv::Point2i ul, ur, bl, br;
@@ -67,7 +64,6 @@ struct QuadNode {
     }
 };
 
-// 严格全序比较：(点数, ul.x, ul.y)，确保 100% 确定性
 bool CompareQuadNodes(const std::pair<int, QuadNode*>& a, const std::pair<int, QuadNode*>& b) {
     if (a.first != b.first) return a.first < b.first;
     if (a.second->ul.x != b.second->ul.x) return a.second->ul.x < b.second->ul.x;
@@ -81,7 +77,6 @@ std::vector<cv::KeyPoint> DistributeQuadTree(const std::vector<cv::KeyPoint>& ra
 
     const int span_x = std::max(1, max_x - min_x);
     const int span_y = std::max(1, max_y - min_y);
-    // 修复原版 nIni 可能为 0 的除零 Bug
     const int n_ini = std::max(1, static_cast<int>(std::lround(static_cast<float>(span_x) / span_y)));
     const float hx  = static_cast<float>(span_x) / static_cast<float>(n_ini);
 
@@ -98,7 +93,6 @@ std::vector<cv::KeyPoint> DistributeQuadTree(const std::vector<cv::KeyPoint>& ra
     }
 
     for (const auto& kp : raw_keys) {
-        // 修复原版 kp.pt.x / hx 在右边界越界的 Bug
         const int bin = std::clamp(static_cast<int>(kp.pt.x / hx), 0, n_ini - 1);
         ini_nodes[bin]->keys.push_back(kp);
     }
@@ -204,25 +198,19 @@ float ComputeIcAngle(const cv::Mat& img, cv::Point2f pt, const std::vector<int>&
     return cv::fastAtan2(static_cast<float>(m_01), static_cast<float>(m_10));
 }
 
-// ---------------------------------------------------------------------------
-// 2. 内部真实 Seam：双 Adapter（CpuOrbBackend vs TorchOrbBackend）
-// ---------------------------------------------------------------------------
 class IDescriptorBackend {
 public:
     virtual ~IDescriptorBackend() = default;
 
-    // 构建 n_levels 层灰度金字塔（供 FAST 检测与主方向计算）
     virtual std::vector<cv::Mat> BuildPyramid(const cv::Mat& gray,
                                               const std::vector<float>& inv_scales) const = 0;
 
-    // 对所有金字塔层做高斯模糊并批量计算 rBRIEF 描述子
     virtual void ComputeDescriptors(const std::vector<cv::Mat>& pyramid,
                                     const std::vector<std::vector<cv::KeyPoint>>& level_kps,
                                     std::vector<OrbDescriptor>& out_descs,
                                     torch::Tensor& out_tensor) const = 0;
 };
 
-// Adapter 1: 纯 CPU 零 LibTorch GPU 同步回退（修复原版越界 Bug，消除宏）
 class CpuOrbBackend final : public IDescriptorBackend {
 public:
     std::vector<cv::Mat> BuildPyramid(const cv::Mat& gray,
@@ -254,7 +242,6 @@ public:
         for (std::size_t l = 0; l < level_kps.size(); ++l) {
             if (level_kps[l].empty()) continue;
 
-            // 先反射填充边界再模糊，彻底根治原版 workingMat.clone() 越界读取 Bug
             cv::Mat padded, blurred;
             cv::copyMakeBorder(pyramid[l], padded, kEdgeThreshold, kEdgeThreshold,
                                kEdgeThreshold, kEdgeThreshold, cv::BORDER_REFLECT_101);
@@ -298,7 +285,6 @@ public:
     }
 };
 
-// Adapter 2: 官方 LibTorch ATen 向量化管线（分离式高斯模糊 + 批量 rBRIEF 位打包）
 class TorchOrbBackend final : public IDescriptorBackend {
 public:
     TorchOrbBackend()
@@ -306,14 +292,12 @@ public:
         torch::NoGradGuard no_grad;
         const auto f_opts = torch::TensorOptions().dtype(torch::kFloat32).device(device_);
 
-        // 1. 预计算分离式 1D 高斯核 (Size=7, sigma=2.0)
         auto coords = torch::arange(-3, 4, f_opts);
         auto g1d = torch::exp(-0.5f * coords * coords / 4.0f);
         g1d = g1d / g1d.sum();
         gauss_h_ = g1d.view({1, 1, 1, 7});
         gauss_v_ = g1d.view({1, 1, 7, 1});
 
-        // 2. 预上传 256 对 rBRIEF 采样偏移至目标设备 [1, 256]
         std::array<float, 256> p0x{}, p0y{}, p1x{}, p1y{};
         for (int i = 0; i < 256; ++i) {
             p0x[i] = static_cast<float>(kOrbBitPattern31[i * 4 + 0]);
@@ -326,14 +310,12 @@ public:
         p1x_ = torch::from_blob(p1x.data(), {1, 256}, torch::kFloat32).to(device_, false);
         p1y_ = torch::from_blob(p1y.data(), {1, 256}, torch::kFloat32).to(device_, false);
 
-        // 3. 位打包权重 [1, 1, 8]: {1, 2, 4, 8, 16, 32, 64, 128}
         std::array<std::int16_t, 8> w{1, 2, 4, 8, 16, 32, 64, 128};
         bit_weights_ = torch::from_blob(w.data(), {1, 1, 8}, torch::kInt16).to(device_, false);
     }
 
     std::vector<cv::Mat> BuildPyramid(const cv::Mat& gray,
                                       const std::vector<float>& inv_scales) const override {
-        // 灰度金字塔在 CPU 侧直接供 OpenCV SIMD FAST 使用，避免无谓的 H2D->D2H 往返
         const std::size_t levels = inv_scales.size();
         std::vector<cv::Mat> pyr(levels);
         pyr[0] = gray;
@@ -359,7 +341,6 @@ public:
             const auto m = static_cast<int64_t>(kps.size());
             if (m == 0) continue;
 
-            // 1. 上传当前层图像 -> 官方反射填充 + 分离式高斯卷积
             cv::Mat contig = pyramid[l].isContinuous() ? pyramid[l] : pyramid[l].clone();
             const int64_t h = contig.rows;
             const int64_t w = contig.cols;
@@ -370,7 +351,6 @@ public:
             auto blurred = F::conv2d(F::conv2d(padded, gauss_h_), gauss_v_)
                                .round().clamp(0.0f, 255.0f).view({h * w});
 
-            // 2. 打包当前层关键点坐标与角度并一次性上传
             std::vector<float> kx_buf(m), ky_buf(m), rad_buf(m);
             for (int64_t i = 0; i < m; ++i) {
                 kx_buf[i]  = static_cast<float>(cvRound(kps[i].pt.x));
@@ -383,7 +363,6 @@ public:
             auto a = torch::cos(rad);
             auto b = torch::sin(rad);
 
-            // 3. 整层 M x 256 批量旋转采样 + 安全边界钳位
             auto x0 = (kx + torch::round(p0x_ * a - p0y_ * b)).to(torch::kLong).clamp(0, w - 1);
             auto y0 = (ky + torch::round(p0x_ * b + p0y_ * a)).to(torch::kLong).clamp(0, h - 1);
             auto x1 = (kx + torch::round(p1x_ * a - p1y_ * b)).to(torch::kLong).clamp(0, w - 1);
@@ -392,7 +371,6 @@ public:
             auto v0 = blurred.index_select(0, (y0 * w + x0).view({-1})).view({m, 256});
             auto v1 = blurred.index_select(0, (y1 * w + x1).view({-1})).view({m, 256});
 
-            // 4. 向量化 256-bit -> 32-byte 打包（与原版位序 100% 一致）
             auto bits = (v0 < v1).to(torch::kInt16).view({m, 32, 8});
             auto desc = (bits * bit_weights_).sum(/*dim=*/-1).to(torch::kUInt8);
             level_desc_tensors.push_back(std::move(desc));
@@ -423,9 +401,6 @@ private:
 
 } // namespace
 
-// ---------------------------------------------------------------------------
-// 3. ORBextractor::Impl 与公开接口实现
-// ---------------------------------------------------------------------------
 struct ORBextractor::Impl {
     OrbConfig config;
     std::vector<float> scale_factors;
@@ -454,7 +429,6 @@ struct ORBextractor::Impl {
             inv_level_sigma2[i]  = 1.0f / level_sigma2[i];
         }
 
-        // 按几何级数分配每层目标特征点数
         features_per_level.resize(n_levels);
         const float factor = 1.0f / config.scale_factor;
         float desired = config.n_features * (1.0f - factor) /
@@ -467,7 +441,6 @@ struct ORBextractor::Impl {
         }
         features_per_level[n_levels - 1] = std::max(config.n_features - sum, 0);
 
-        // 预计算圆形 Patch 的行半宽表（用于 IC_Angle 主方向）
         umax.resize(kHalfPatchSize + 1);
         const int vmax = cvFloor(kHalfPatchSize * std::sqrt(2.0f) * 0.5f + 1.0f);
         const int vmin = cvCeil(kHalfPatchSize * std::sqrt(2.0f) * 0.5f);
@@ -505,7 +478,6 @@ OrbExtractionResult ORBextractor::Extract(const cv::Mat& gray, const cv::Mat& ma
     const int n_levels = impl_->config.n_levels;
     const std::vector<cv::Mat> pyramid = impl_->backend->BuildPyramid(gray, impl_->inv_scale_factors);
 
-    // 1. 逐层网格 FAST 提取 + 确定性四叉树均匀化 + IC_Angle 主方向
     std::vector<std::vector<cv::KeyPoint>> level_kps(n_levels);
     constexpr float kCellW = 35.0f;
 
@@ -518,7 +490,6 @@ OrbExtractionResult ORBextractor::Extract(const cv::Mat& gray, const cv::Mat& ma
 
         const float width  = static_cast<float>(max_bx - min_bx);
         const float height = static_cast<float>(max_by - min_by);
-        // 修复原版高层金字塔 width < 35 时除零 Bug
         const int n_cols = std::max(1, static_cast<int>(width / kCellW));
         const int n_rows = std::max(1, static_cast<int>(height / kCellW));
         const int w_cell = static_cast<int>(std::ceil(width / n_cols));
@@ -567,7 +538,6 @@ OrbExtractionResult ORBextractor::Extract(const cv::Mat& gray, const cv::Mat& ma
             kp.octave = level;
             kp.size   = scaled_patch;
 
-            // 支持可选掩膜过滤（遵循 OpenCV 惯例：mask == 0 剔除）
             if (!mask.empty()) {
                 const int ox = std::clamp(cvRound(kp.pt.x * scale), 0, mask.cols - 1);
                 const int oy = std::clamp(cvRound(kp.pt.y * scale), 0, mask.rows - 1);
@@ -579,10 +549,8 @@ OrbExtractionResult ORBextractor::Extract(const cv::Mat& gray, const cv::Mat& ma
         }
     }
 
-    // 2. 通过 Seam 批量计算全部层的 rBRIEF 描述子（CPU 或 LibTorch）
     impl_->backend->ComputeDescriptors(pyramid, level_kps, res.descriptors, res.descriptors_tensor);
 
-    // 3. 将特征点坐标还原至第 0 层原图尺度
     res.keypoints.reserve(res.descriptors.size());
     for (int level = 0; level < n_levels; ++level) {
         const float scale = impl_->scale_factors[level];

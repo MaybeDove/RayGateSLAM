@@ -13,9 +13,8 @@ EVAL_DIR = Path(__file__).resolve().parent
 if str(EVAL_DIR) not in sys.path:
     sys.path.insert(0, str(EVAL_DIR))
 
-from sweep_params import BenchmarkRunner, discover_default_configs  # noqa: E402
+from sweep_params import BenchmarkRunner, discover_default_configs  
 
-# 默认 8 序列名；若与 eval/run_benchmark.py 中的注册键名有出入，请通过 --seq 显式覆盖
 DEFAULT_8_SEQS = [
     "bonn_static",
     "bonn_crowd2",
@@ -102,8 +101,8 @@ def evaluate_arm_status(
 
     deltas = [rec["metrics"][s]["ate_m"] - ref["metrics"][s]["ate_m"] for s in sequences]
     worst_delta = max(deltas)
-    wins = sum(1 for d in deltas if d < -5e-4)    # 改善超 0.5 mm
-    losses = sum(1 for d in deltas if d > 5e-4)   # 退化超 0.5 mm
+    wins = sum(1 for d in deltas if d < -5e-4)
+    losses = sum(1 for d in deltas if d > 5e-4)
 
     flags: List[str] = []
     if "bonn_static" in rec["metrics"] and "bonn_static" in ref["metrics"]:
@@ -205,7 +204,6 @@ def render_decision_tables(
         lines.append("| " + " | ".join(row_cells) + " |")
         csv_rows.append(csv_row)
 
-    # 追加 Mean 行便于直接扫视
     mean_cells = ["**Mean**"]
     for name in arm_names:
         rec = results[name]

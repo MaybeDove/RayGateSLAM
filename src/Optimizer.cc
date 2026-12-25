@@ -35,7 +35,6 @@ inline Sophus::SE3f FromG2oSe3(const g2o::SE3Quat& q) {
     return Sophus::SE3f(q.rotation().cast<float>(), q.translation().cast<float>());
 }
 
-// 官方 g2o HyperGraphAction：安全桥接 std::atomic<bool> 到 g2o 的 bool* 停止标志
 class AtomicStopAction final : public g2o::HyperGraphAction {
 public:
     AtomicStopAction(const std::atomic<bool>* abort_flag, bool* force_stop)
@@ -178,7 +177,6 @@ void Optimizer::LocalBundleAdjustment(const std::shared_ptr<KeyFrame>& center_kf
     const auto origin_kf = map->OriginKeyFrame();
     const std::uint64_t origin_id = origin_kf ? origin_kf->Id() : 0;
 
-    // 1. 局部有序收集（按 ID 升序，天然确定性且零污染外部对象字段）
     std::map<std::uint64_t, std::shared_ptr<KeyFrame>> local_kfs;
     local_kfs[center_kf->Id()] = center_kf;
     for (const auto& neigh : center_kf->GetCovisiblesByWeight(1)) {
@@ -206,7 +204,6 @@ void Optimizer::LocalBundleAdjustment(const std::shared_ptr<KeyFrame>& center_kf
 
     if (fixed_kfs.empty() && !has_origin_fixed) return;
 
-    // 2. 构建 g2o 优化器并绑定原子中断桥接器
     g2o::SparseOptimizer optimizer;
     auto* linear_solver = new g2o::LinearSolverEigen<g2o::BlockSolver_6_3::PoseMatrixType>();
     auto* block_solver  = new g2o::BlockSolver_6_3(linear_solver);
@@ -219,7 +216,6 @@ void Optimizer::LocalBundleAdjustment(const std::shared_ptr<KeyFrame>& center_kf
     optimizer.setForceStopFlag(&force_stop);
     optimizer.addPostIterationAction(&stop_action);
 
-    // 用紧凑整数 ID 映射顶点，避免 64-bit ID 截断或冲突
     std::map<std::uint64_t, int> kf_vid;
     int next_vid = 0;
 
@@ -312,7 +308,6 @@ void Optimizer::LocalBundleAdjustment(const std::shared_ptr<KeyFrame>& center_kf
 
     if (force_stop) return;
 
-    // 3. 两阶段优化：先鲁棒核 5 轮，剔除大残差边后再无核精修 10 轮
     optimizer.initializeOptimization();
     if (!optimizer.activeVertices().empty()) {
         optimizer.optimize(5);
@@ -339,7 +334,6 @@ void Optimizer::LocalBundleAdjustment(const std::shared_ptr<KeyFrame>& center_kf
         }
     }
 
-    // 4. 收集外点观测并在地图更新锁下原子写回
     struct OutlierObs {
         std::shared_ptr<KeyFrame> kf;
         std::shared_ptr<MapPoint> mp;
@@ -363,7 +357,6 @@ void Optimizer::LocalBundleAdjustment(const std::shared_ptr<KeyFrame>& center_kf
         obs.mp->EraseObservation(obs.kf->Id());
     }
 
-    // 统计每个局部关键帧在 BA 后剩余的有效内点边数
     std::map<std::uint64_t, int> kf_inlier_edges;
     auto count_inliers = [&](const auto& edges, double chi2_th) {
         for (const auto& entry : edges) {
@@ -376,14 +369,12 @@ void Optimizer::LocalBundleAdjustment(const std::shared_ptr<KeyFrame>& center_kf
     count_inliers(mono_edges, kChi2Mono);
     count_inliers(stereo_edges, kChi2Stereo);
 
-    // 记录所有可信关键帧（固定帧 + 原点帧 + 通过门控的局部关键帧）
     std::unordered_set<std::uint64_t> accepted_kfs;
     if (has_origin_fixed) accepted_kfs.insert(origin_id);
     for (const auto& [kf_id, kf] : fixed_kfs) {
         accepted_kfs.insert(kf_id);
     }
 
-    // 写回关键帧位姿（欠约束与防发散门控）
     for (const auto& [kf_id, kf] : local_kfs) {
         if (kf->IsBad() || kf_id == origin_id) continue;
         if (kf_inlier_edges[kf_id] < 15) continue;
@@ -400,7 +391,6 @@ void Optimizer::LocalBundleAdjustment(const std::shared_ptr<KeyFrame>& center_kf
         }
     }
 
-    // 统计每个地图点在可信/拒收关键帧上的有效内点观测数
     std::unordered_map<std::uint64_t, int> mp_accepted_obs;
     std::unordered_map<std::uint64_t, int> mp_rejected_obs;
     auto classify_mp_obs = [&](const auto& edges, double chi2_th) {
@@ -419,7 +409,6 @@ void Optimizer::LocalBundleAdjustment(const std::shared_ptr<KeyFrame>& center_kf
     classify_mp_obs(mono_edges, kChi2Mono);
     classify_mp_obs(stereo_edges, kChi2Stereo);
 
-    // 仅写回由可信关键帧支撑且未发散的地图点
     for (const auto& [mp_id, mp] : local_mps) {
         if (mp->IsBad()) continue;
         if (mp_accepted_obs[mp_id] == 0 || mp_accepted_obs[mp_id] < mp_rejected_obs[mp_id]) continue;

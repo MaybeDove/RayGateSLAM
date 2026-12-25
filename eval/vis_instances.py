@@ -144,14 +144,12 @@ def render_instance_sidecar(
 
     vis_dir.mkdir(parents=True, exist_ok=True)
 
-    # 1. 导出独立实例着色点云（不动 ours_dense.ply）
     pcd = o3d.geometry.PointCloud()
     pcd.points = o3d.utility.Vector3dVector(pts)
     pcd.colors = o3d.utility.Vector3dVector(np.clip(np.asarray(pcd.colors), 0.0, 1.0))
     ply_out = vis_dir / "ours_instances.ply"
     o3d.io.write_point_cloud(str(ply_out), pcd, write_ascii=False)
 
-    # 2. 可选读取 3D 包围盒
     bbox_lines = None
     json_path = instance_dir / "instances_summary.json"
     if json_path.exists():
@@ -161,7 +159,6 @@ def render_instance_sidecar(
         except Exception:
             bbox_lines = None
 
-    # 3. EGL 无头离屏渲染（斜俯视 + 顶视两张图）
     renderer = rendering.OffscreenRenderer(width, height)
     try:
         scene = renderer.scene
@@ -183,14 +180,12 @@ def render_instance_sidecar(
         extent = float(np.linalg.norm(bounds.get_extent()))
         dist = max(extent * 1.15, 1.5)
 
-        # 视角 1：45 度斜俯视
         eye_iso = center + np.array([0.75 * dist, -0.75 * dist, 0.65 * dist])
         renderer.setup_camera(60.0, center, eye_iso, np.array([0.0, 0.0, 1.0]))
         img_iso = renderer.render_to_image()
         iso_path = vis_dir / "ours_instances_iso.png"
         o3d.io.write_image(str(iso_path), img_iso)
 
-        # 视角 2：近似顶视（便于论文查看平面实例分布与轨迹对齐）
         eye_top = center + np.array([0.0, -0.05 * dist, 1.25 * dist])
         renderer.setup_camera(60.0, center, eye_top, np.array([0.0, 1.0, 0.0]))
         img_top = renderer.render_to_image()
@@ -206,7 +201,6 @@ def render_instance_sidecar(
             "has_bboxes": bbox_lines is not None,
         }
     finally:
-        # 显式释放 Filament / EGL 上下文，避免 38 序列批量渲染时显存泄漏
         del renderer
 
 def main() -> int:

@@ -47,7 +47,6 @@ Map::DualUpdateLocks Map::AcquireDualUpdateLocks(Map& a, Map& b) {
 void Map::Absorb(Map& src, const Sophus::SE3f& T_dst_src) {
     if (this == &src || id_ == src.id_) return;
 
-    // 1. 在 src.data_mutex_ 下快速抽出所有元素并清空 src，避免持容器锁执行几何变换
     std::map<std::uint64_t, std::shared_ptr<KeyFrame>> moved_kfs;
     std::map<std::uint64_t, std::shared_ptr<MapPoint>> moved_mps;
     {
@@ -59,7 +58,6 @@ void Map::Absorb(Map& src, const Sophus::SE3f& T_dst_src) {
         src.max_kf_id_ = src.init_kf_id_;
     }
 
-    // 2. 统一变换位姿、三维点坐标及 Map 归属
     const Sophus::SE3f T_src_dst = T_dst_src.inverse();
     auto dst_self = shared_from_this();
 
@@ -75,13 +73,11 @@ void Map::Absorb(Map& src, const Sophus::SE3f& T_dst_src) {
         mp->UpdateMap(dst_self);
     }
 
-    // 必须在所有 KF 位姿更新后再刷新观测法向量（依赖 kf->GetCameraCenter()）
     for (auto& [mp_id, mp] : moved_mps) {
         if (!mp || mp->IsBad()) continue;
         mp->UpdateNormalAndDepth();
     }
 
-    // 3. 在 dst.data_mutex_ 下并入当前 Map
     {
         std::unique_lock dst_lock(data_mutex_);
         for (auto& [kf_id, kf] : moved_kfs) {
@@ -151,7 +147,6 @@ void Map::SetReferenceMapPoints(std::vector<std::shared_ptr<MapPoint>> ref_mps) 
 torch::Tensor Map::ExportPointCloudTensor(torch::Device device) const {
     torch::NoGradGuard no_grad;
 
-    // 1. 在共享读锁下快速收集有效点坐标（避免在锁内做 GPU 拷贝）
     std::vector<Eigen::Vector3f> valid_pts;
     {
         std::shared_lock lock(data_mutex_);
@@ -168,7 +163,6 @@ torch::Tensor Map::ExportPointCloudTensor(torch::Device device) const {
         return torch::empty({0, 3}, torch::TensorOptions().dtype(torch::kFloat32).device(device));
     }
 
-    // 2. 官方 LibTorch 范式：先分配连续 CPU 张量并用 accessor 直接填充，再异步搬运至目标设备
     torch::Tensor cpu_pts = torch::empty({n, 3}, torch::kFloat32);
     auto acc = cpu_pts.accessor<float, 2>();
     for (int64_t i = 0; i < n; ++i) {

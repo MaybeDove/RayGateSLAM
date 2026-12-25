@@ -153,7 +153,6 @@ void Atlas::SaveKeyFrameTrajectoryTUM(const std::filesystem::path& path) const {
         throw std::runtime_error("Failed to open keyframe trajectory file: " + path.string());
     }
 
-    // Map::GetAllKeyFrames() 已按 kf_id 严格升序，无需二次排序
     ofs << std::fixed;
     for (const auto& kf : current->GetAllKeyFrames()) {
         if (!kf || kf->IsBad()) continue;

@@ -34,11 +34,9 @@ public:
     MapDrawer(const MapDrawer&) = delete;
     MapDrawer& operator=(const MapDrawer&) = delete;
 
-    // 线程安全更新/读取当前相机位姿 T_wc（列主序 4x4 矩阵，直接兼容 OpenGL）
     void SetCurrentCameraPose(const Sophus::SE3f& T_cw);
     Eigen::Matrix4f GetCurrentCameraPoseMatrix() const;
 
-    // OpenGL 渲染接口（仅在 Viewer 的 GL 上下文线程中调用）
     void DrawMapPoints() const;
     void DrawKeyFrames(bool draw_kf, bool draw_graph) const;
     void DrawCurrentCamera(const Eigen::Matrix4f& T_wc) const;

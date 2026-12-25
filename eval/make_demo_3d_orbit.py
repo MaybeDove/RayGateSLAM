@@ -1,14 +1,4 @@
 #!/usr/bin/env python3
-"""
-Oblique Top-Down 360-deg 3-D Colored Point Cloud & Static Object Turntable (MP4 + GIF).
-
-Pure NumPy/Matplotlib perspective renderer (zero Open3D/EGL headaches):
-  1. Fuses a clean static colored 3-D room point cloud from RGB-D frames along the
-     Umeyama-aligned RayGate-SLAM trajectory, masking out dynamic people & non-prior
-     moving objects via the real C++ runtime telemetry (`prior_mask` + BH + `fs_mask`).
-  2. Overlays real Q-SIM static 3-D object bounding boxes + class labels + 3-D trajectory.
-  3. Renders a smooth 360-degree oblique top-down turntable (MP4 + compressed GIF).
-"""
 
 from __future__ import annotations
 
@@ -74,7 +64,6 @@ def voxel_downsample(pts: np.ndarray, cols: np.ndarray, voxel_size: float = 0.03
     if pts.size == 0:
         return pts, cols
     keys = np.floor(pts / voxel_size).astype(np.int64)
-    # Shift to non-negative for fast lexicographic unique
     keys -= keys.min(axis=0)
     dims = keys.max(axis=0) + 1
     flat = keys[:, 0] * (dims[1] * dims[2]) + keys[:, 1] * dims[2] + keys[:, 2]
@@ -115,7 +104,6 @@ def fuse_static_colored_cloud(
         depth_m = np.asarray(Image.open(depth_paths[di]), dtype=np.float32) / 5000.0
         h, w = depth_m.shape
 
-        # Strip dynamic pixels using real C++ prior_mask (+ 18-px BH margin) and fs_mask
         dyn_mask = np.zeros((h, w), dtype=bool)
         ti = match_nearest(q_ts, dump_ts, max_diff=0.03)
         if ti is not None:
@@ -212,7 +200,6 @@ def main() -> int:
         args.dataset_dir, arm, args.dump_dir, kf_stride=args.kf_stride, voxel_size=args.voxel
     )
 
-    # Trim extreme outliers for clean framing
     lo = np.percentile(pts_w, 2.0, axis=0)
     hi = np.percentile(pts_w, 98.0, axis=0)
     target = np.array([0.5 * (lo[0] + hi[0]), 0.5 * (lo[1] + hi[1]), 0.45 * lo[2] + 0.55 * hi[2]])
@@ -220,7 +207,6 @@ def main() -> int:
     radius = max(5.2, scene_span * 1.08)
     z_floor = float(np.percentile(pts_w[:, 2], 3.0))
 
-    # Build floor metric grid segments (1 m spacing)
     gx_vals = np.arange(np.floor(lo[0]) - 1, np.ceil(hi[0]) + 2, 1.0)
     gy_vals = np.arange(np.floor(lo[1]) - 1, np.ceil(hi[1]) + 2, 1.0)
     grid_segs = []
@@ -282,21 +268,18 @@ def main() -> int:
         ax.set_ylim(-0.62, 0.62)
         ax.axis("off")
 
-        # 1. Floor metric reference grid
         for seg in grid_segs:
             gu, gv, gz = project_perspective(seg, cam_pos, right, up, forward)
             if np.all(gz > 0.25):
                 ax.plot(gu, gv, color=grid_hex, lw=0.75, alpha=0.85, zorder=1)
 
-        # 2. Depth-sorted static colored point cloud
         pu, pv, pz = project_perspective(pts_w, cam_pos, right, up, forward)
         vis = pz > 0.35
         if np.any(vis):
             pu_v, pv_v, pz_v, c_v = pu[vis], pv[vis], pz[vis], cols_w[vis]
-            order = np.argsort(-pz_v)  # back-to-front painter's sort
+            order = np.argsort(-pz_v)
             ax.scatter(pu_v[order], pv_v[order], s=3.2, c=c_v[order], linewidths=0, alpha=0.92, zorder=2)
 
-        # 3. 3-D trajectories (GT dashed + RayGate-SLAM solid)
         tu_gt, tv_gt, tz_gt = project_perspective(gt_t, cam_pos, right, up, forward)
         ok_gt = tz_gt > 0.25
         ax.plot(tu_gt[ok_gt], tv_gt[ok_gt], color=traj_gt_hex, lw=1.25, ls="--", alpha=0.75, zorder=4)
@@ -305,7 +288,6 @@ def main() -> int:
         ok_e = tz_e > 0.25
         ax.plot(tu_e[ok_e], tv_e[ok_e], color=traj_est_hex, lw=2.1, alpha=0.98, zorder=5)
 
-        # 4. 3-D static object wireframes + labels
         for b in arm["boxes"]:
             col = CLASS_COLORS.get(b.class_name, "#38BDF8")
             corners = _box_corners(b.bmin, b.bmax)

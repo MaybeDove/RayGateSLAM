@@ -104,7 +104,6 @@ void LocalMapping::ProcessOneKeyFrame(const std::shared_ptr<KeyFrame>& kf) {
         }
     }
 
-    // 此时不持有任何 Map::update_mutex_，满足 MapMerger / LoopClosing seam 契约
     if (map_merger_) {
         map_merger_->InsertKeyFrame(kf);
     }
@@ -172,13 +171,11 @@ void LocalMapping::SearchInNeighbors(const std::shared_ptr<KeyFrame>& kf) {
     ORBmatcher matcher;
     const auto kf_mps = kf->GetMapPointMatches();
 
-    // 1. 正向融合：将当前 KF 的地图点投影融合进邻域共视关键帧
     for (const auto& target_kf : target_kfs) {
         if (abort_ba_.load(std::memory_order_acquire)) break;
         matcher.Fuse(target_kf, kf_mps);
     }
 
-    // 2. 反向融合：收集邻域关键帧的唯一有效地图点，投影融合回当前 KF
     if (!abort_ba_.load(std::memory_order_acquire)) {
         std::unordered_set<std::uint64_t> visited_mps;
         std::vector<std::shared_ptr<MapPoint>> neigh_mps;
@@ -197,7 +194,6 @@ void LocalMapping::SearchInNeighbors(const std::shared_ptr<KeyFrame>& kf) {
         }
     }
 
-    // 3. 刷新融合后当前 KF 关联地图点的代表性描述子、观测法向量与共视图
     const auto updated_mps = kf->GetMapPointMatches();
     for (const auto& mp : updated_mps) {
         if (mp && !mp->IsBad()) {

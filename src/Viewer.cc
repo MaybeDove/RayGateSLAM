@@ -60,7 +60,6 @@ void Viewer::Run() {
         pangolin::ModelViewLookAt(config_.viewpoint_x, config_.viewpoint_y, config_.viewpoint_z,
                                   0, 0, 0, 0.0, -1.0, 0.0));
 
-    // 栈上分配 Handler3D，彻底消除原版 new pangolin::Handler3D 内存泄漏
     pangolin::Handler3D handler(s_cam);
     pangolin::View& d_cam = pangolin::CreateDisplay()
                                 .SetBounds(0.0, 1.0, pangolin::Attach::Pix(175), 1.0, -1024.0f / 768.0f)
@@ -111,14 +110,12 @@ void Viewer::Run() {
         }
         pangolin::FinishFrame();
 
-        // 2D 跟踪画面绘制
         cv::Mat frame_img = frame_drawer_->DrawFrame(config_.image_view_scale);
         if (!frame_img.empty()) {
             cv::imshow("ray_gate_slam: Current Frame", frame_img);
         }
         cv::waitKey(wait_ms);
 
-        // 事件驱动暂停等待（零 usleep）
         if (stop_requested_.load(std::memory_order_acquire) &&
             !finish_requested_.load(std::memory_order_acquire)) {
             std::unique_lock<std::mutex> lock(state_mutex_);

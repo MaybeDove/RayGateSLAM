@@ -28,13 +28,10 @@ public:
     void SetMapMerger(MapMerger* map_merger) noexcept { map_merger_ = map_merger; }
     void SetLoopCloser(LoopClosing* loop_closer) noexcept { loop_closer_ = loop_closer; }
 
-    // 后台线程主循环（异步模式由 SlamSystem 启动）
     void Run();
 
-    // 插入新关键帧：同步模式下直接就地处理，异步模式下入队并唤醒线程
     void InsertKeyFrame(std::shared_ptr<KeyFrame> kf);
 
-    // 线程控制（全部基于 condition_variable 与 atomic，零 usleep）
     void RequestStop();
     void Release();
     void RequestFinish();

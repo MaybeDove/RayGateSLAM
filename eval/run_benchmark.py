@@ -9,7 +9,6 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 
-# 必须先修正 sys.path，再导入同目录模块并在加载任何 open3d 之前初始化 EGL 环境
 EVAL_DIR = Path(__file__).resolve().parent
 if str(EVAL_DIR) not in sys.path:
     sys.path.insert(0, str(EVAL_DIR))
@@ -179,7 +178,6 @@ def run_sequence_vis(
 
     vis_out = out_root / "vis" / make_vis_dirname(dataset, name)
 
-    # 1. 原有稠密几何融合与渲染（保持零侵入）
     subprocess.run([
         sys.executable, str(EVAL_DIR / "vis_dense_map.py"),
         "--dataset_dir", str(dataset_dir),
@@ -190,7 +188,6 @@ def run_sequence_vis(
         "--out_dir", str(vis_out),
     ], check=True)
 
-    # 2. 旁路实例点云与 3D 包围盒渲染（独立子进程隔离 EGL/Filament；无 CSV 时静默跳过兼容旧 baseline）
     if (run1_dir / "map_points_instances.csv").exists():
         subprocess.run([
             sys.executable, str(EVAL_DIR / "vis_instances.py"),
@@ -272,7 +269,6 @@ def main() -> int:
         print(f"Error: binary not found: {bin_path}", file=sys.stderr)
         return 1
 
-    # 懒加载 eval_map_3d（仅当启用 map3d 时才要求 open3d）
     eval_map_3d = None
     o3d = None
     gt_pcd_cache: Dict[Path, Any] = {}

@@ -25,7 +25,7 @@ struct SlamSystem::Impl {
     std::shared_ptr<LocalMapping> local_mapper;
     std::shared_ptr<LoopClosing> loop_closer;
 
-    std::unique_ptr<SemanticFrontend> semantic_frontend;  // LibTorch GPU/CPU 语义前端
+    std::unique_ptr<SemanticFrontend> semantic_frontend;
     std::unique_ptr<Tracking> tracker;
 
     std::unique_ptr<InstanceAssociator> instance_associator;
@@ -100,7 +100,6 @@ SlamSystem& SlamSystem::operator=(SlamSystem&&) noexcept = default;
 Sophus::SE3f SlamSystem::TrackRGBD(const cv::Mat& rgb, const cv::Mat& depth, double timestamp) {
     if (impl_->is_shutdown.load(std::memory_order_acquire)) return Sophus::SE3f();
 
-    // 1. 处理挂起的模式切换 / 重置请求
     {
         std::lock_guard<std::mutex> lock(impl_->state_mutex);
         if (impl_->pending_loc_change) {
@@ -124,7 +123,6 @@ Sophus::SE3f SlamSystem::TrackRGBD(const cv::Mat& rgb, const cv::Mat& depth, dou
         }
     }
 
-    // 2. 在线 LibTorch 语义推理（单次前向产出先验动态掩膜 + 候选静态实例 ID 图）
     cv::Mat prior_dynamic_mask;
     cv::Mat instance_mask;
     std::vector<SemanticInstance> semantic_objects;

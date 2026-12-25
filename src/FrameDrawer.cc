@@ -31,7 +31,6 @@ cv::Mat FrameDrawer::DrawFrame(float image_scale) const {
         canvas = snap.image.clone();
     }
 
-    // 1. 可选：动态语义掩膜半透明红色叠加（OpenCV 向量化，零手写像素循环）
     if (!snap.instance_mask.empty() && snap.instance_mask.size() == canvas.size()) {
         cv::Mat dyn_bin = (snap.instance_mask != 0);
         cv::Mat overlay = canvas.clone();
@@ -47,7 +46,6 @@ cv::Mat FrameDrawer::DrawFrame(float image_scale) const {
 
     const float inv_scale = (image_scale > 0.0f) ? (1.0f / image_scale) : 1.0f;
 
-    // 2. 绘制跟踪内点（绿）与被剔除的动态外点（红）
     if (snap.state == TrackingState::Ok) {
         constexpr float kBoxHalf = 4.0f;
         const cv::Scalar kInlierColor(0, 230, 0);

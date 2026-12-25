@@ -39,7 +39,6 @@ LetterboxMeta ComputeLetterbox(int orig_w, int orig_h, int target_size) {
     return m;
 }
 
-// 基于官方 ATen 广播的矩阵化 NMS（输入 boxes: [K, 4] 已按置信度降序排列）
 std::vector<int64_t> MatrixNmsSorted(const torch::Tensor& boxes, float iou_thres) {
     const int64_t k = boxes.size(0);
     if (k == 0) return {};
@@ -93,7 +92,6 @@ struct SemanticFrontend::Impl {
         model = torch::jit::load(config.model_path, device);
         model.eval();
 
-        // 预热模型（触发 cuDNN / JIT 图优化）
         const int sz = config.input_size;
         auto dummy = torch::zeros({1, 3, sz, sz},
                                   torch::TensorOptions().device(device).dtype(infer_dtype));
@@ -127,7 +125,6 @@ SemanticResult SemanticFrontend::Infer(const cv::Mat& image, bool is_rgb) const 
     const int sz = impl_->config.input_size;
     const LetterboxMeta lb = ComputeLetterbox(orig_w, orig_h, sz);
 
-    // 1. 全链路设备端预处理：安全 H2D 上传 -> BGR/RGB 对齐 -> 双线性缩放 -> Letterbox 填充
     cv::Mat contig = image.isContinuous() ? image : image.clone();
     auto raw = torch::from_blob(const_cast<std::uint8_t*>(contig.data),
                                 {orig_h, orig_w, 3}, torch::kByte)
@@ -147,7 +144,6 @@ SemanticResult SemanticFrontend::Infer(const cv::Mat& image, bool is_rgb) const 
                      .mode(torch::kConstant)
                      .value(114.0 / 255.0));
 
-    // 2. 前向推理与置信度过滤
     auto out_tuple = impl_->model.forward({input}).toTuple();
     auto preds  = out_tuple->elements()[0].toTensor().squeeze(0).transpose(0, 1).to(torch::kFloat32);
     auto protos = out_tuple->elements()[1].toTensor().squeeze(0).to(torch::kFloat32);
@@ -168,7 +164,6 @@ SemanticResult SemanticFrontend::Infer(const cv::Mat& image, bool is_rgb) const 
         return res;
     }
 
-    // 3. 按置信度降序排序 + 矩阵化 NMS
     auto [sorted_scores, sort_order] = cand_scores.sort(/*dim=*/0, /*descending=*/true);
     cand_preds = cand_preds.index_select(0, sort_order);
     cand_cls   = cand_cls.index_select(0, sort_order);
@@ -212,7 +207,6 @@ SemanticResult SemanticFrontend::Infer(const cv::Mat& image, bool is_rgb) const 
                                cv::Rect(x1, y1, std::max(0, x2 - x1), std::max(0, y2 - y1))});
     }
 
-    // 4. 设备端掩膜解码、边界框裁剪与单张实例 ID 合并
     auto mask_coeffs = kept_preds.slice(1, 4 + num_classes, 4 + num_classes + 32);
     const int64_t mh = protos.size(1), mw = protos.size(2);
     auto masks = torch::sigmoid(torch::matmul(mask_coeffs, protos.view({32, mh * mw})).view({n_kept, mh, mw}));
@@ -242,16 +236,14 @@ SemanticResult SemanticFrontend::Infer(const cv::Mat& image, bool is_rgb) const 
                   (ys <  box_t.select(1, 3).view({n_kept, 1, 1}));
 
     auto bin_masks = (masks_orig > 0.5f) & in_box;
-    auto is_prior  = (kept_cls_dev == 0).view({n_kept, 1, 1});  // COCO 0 = person
+    auto is_prior  = (kept_cls_dev == 0).view({n_kept, 1, 1});
 
-    // 4.1 先验动态掩膜：原始未膨胀二值掩膜 D2H，供 DynamicHygiene 统一处理距离场与稀疏 BirthGate
     auto prior_raw = (bin_masks & is_prior).any(/*dim=*/0).to(torch::kUInt8);
     auto prior_cpu = prior_raw.cpu().contiguous();
     res.prior_dynamic_mask = cv::Mat(orig_h, orig_w, CV_8UC1);
     std::memcpy(res.prior_dynamic_mask.data, prior_cpu.data_ptr<std::uint8_t>(),
                 static_cast<std::size_t>(orig_h) * orig_w);
 
-    // 4.2 候选静态前景实例 ID 图（椅子/箱子等）：绝不膨胀，避免大 ID 吞并小 ID
     auto non_prior_bin = bin_masks & (~is_prior);
     auto weights = torch::arange(n_kept, 0, -1,
                                  torch::TensorOptions().dtype(torch::kInt32).device(impl_->device))

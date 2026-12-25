@@ -96,7 +96,6 @@ InstanceExportStats MapInstanceExporter::ExportRecords(
     std::filesystem::create_directories(out_dir, ec);
     if (ec) return stats;
 
-    // 过滤非法坐标并按 mp_id 升序排列，保证确定性输出
     records.erase(
         std::remove_if(records.begin(), records.end(),
                        [](const MapPointExportRecord& r) { return !r.pos_w.allFinite(); }),
@@ -142,7 +141,6 @@ InstanceExportStats MapInstanceExporter::ExportRecords(
         const std::size_t n = acc.xs.size();
         if (static_cast<int>(n) < std::max(1, cfg.min_instance_points)) continue;
 
-        // 确定性多数表决主导类别（std::map 按 cls_id 升序，严格大于才替换）
         int best_cls = -1;
         double best_w = -1.0;
         for (const auto& [cid, w] : acc.class_weight_sum) {
@@ -226,7 +224,6 @@ InstanceExportStats MapInstanceExporter::ExportMap(
     const InstanceAssociator* associator,
     const std::filesystem::path& out_dir,
     const InstanceExportConfig& cfg) {
-    // 1. 若有 InstanceAssociator，单次收集各全局 3D 实例的观测帧数
     std::unordered_map<std::uint64_t, int> inst_obs_frames;
     if (associator) {
         const auto objs = associator->GetActiveObjects(/*min_points=*/1);
@@ -236,7 +233,6 @@ InstanceExportStats MapInstanceExporter::ExportMap(
         }
     }
 
-    // 2. 遍历地图全部有效点，从 MapPoint 读取几何、语义与观测跨度
     const auto all_mps = active_map.GetAllMapPoints();
     std::vector<MapPointExportRecord> records;
     records.reserve(all_mps.size());
@@ -253,7 +249,6 @@ InstanceExportStats MapInstanceExporter::ExportMap(
         rec.class_id   = sem.semantic_class;
         rec.class_conf = sem.class_confidence;
 
-        // observations_ 是按 kf_id 升序的 std::map，一次加锁拿齐观测数与首尾关键帧
         const auto obs = mp->GetObservations();
         rec.obs_count = obs.size();
         if (!obs.empty()) {
